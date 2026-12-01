@@ -11,9 +11,15 @@ import subprocess
 import sys
 import tempfile
 
-fixture = json.loads(Path(__file__).with_name("fixture.json").read_text())
-assert fixture["version"] == 1
-backend, root, expected_head = sys.argv[1:]
+backend, root, expected_head, *selection = sys.argv[1:]
+case = selection[0] if selection else "scalar"
+if len(selection) > 1 or case not in ("scalar", "named", "boolean"):
+    raise SystemExit("unknown fixture")
+filename = "fixture.json" if case == "scalar" else f"fixture-{case}.json"
+fixture = json.loads(Path(__file__).with_name(filename).read_text())
+if fixture["version"] != 1 or (fixture["initial_result"], fixture["edited_result"]) != (42, 43):
+    raise SystemExit("unexpected fixture contract")
+print("PARITY_CASE", case, flush=True)
 root = Path(root).resolve()
 def git(*args):
     return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
