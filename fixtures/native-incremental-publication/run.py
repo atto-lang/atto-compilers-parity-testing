@@ -74,7 +74,8 @@ int main(){{
 elif backend in ("llvm", "cranelift"):
     llvm = backend == "llvm"
     path = root / ("src/incremental_objects.rs" if llvm else "src/linked_aot_objects.rs")
-    old = path.read_text()
+    original = path.read_bytes()
+    old = original.decode("utf-8")
     anchor = "mod tests {\n    use super::*;" if llvm else "mod tests{\n    use super::*;"
     if old.count(anchor) != 1:
         raise SystemExit("missing Rust test adapter anchor")
@@ -116,13 +117,15 @@ elif backend in ("llvm", "cranelift"):
     try:
         path.write_text(old.replace(anchor,anchor+code))
         args = ["cargo","test","--locked"] + (["--bin","atto-llvm"] if llvm else ["--lib"])
-        result = subprocess.run(args+["shared_native_publication_parity","--","--nocapture"],cwd=root,check=True,text=True,stdout=subprocess.PIPE)
+        with tempfile.TemporaryDirectory(prefix="atto-native-target-") as target:
+            env = dict(os.environ, CARGO_TARGET_DIR=target)
+            result = subprocess.run(args+["shared_native_publication_parity","--","--nocapture"],cwd=root,env=env,check=True,text=True,stdout=subprocess.PIPE)
         print(result.stdout, end="")
         if "SHARED_NATIVE_PUBLICATION_PASS" not in result.stdout or "1 passed; 0 failed" not in result.stdout:
             raise SystemExit("test did not execute")
     finally:
-        path.write_text(old)
+        path.write_bytes(original)
 else:
     raise SystemExit("unknown backend")
 if git("status","--porcelain"):
-    raise SystemExit("test adapter did not restore clean checkout")
+    raise SystemExit("test adapter did not restore clean checkout:\n" + git("status", "--porcelain"))
