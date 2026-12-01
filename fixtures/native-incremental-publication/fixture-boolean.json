@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "declarations": [
+    "fnc f(bool flag):int{return flag ? 39 : 40;}",
+    "fnc g():int{return f(true)+2;}",
+    "pub fnc main():int{return g()+1;}"
+  ],
+  "edit": [
+    "fnc f(bool flag):int{return flag ? 40 : 39;}",
+    "fnc g():int{return f(true)+2;}",
+    "pub fnc main():int{return g()+1;}"
+  ],
+  "invalid": "fnc f(bool flag):int{return flag ? 39 : 40;} pub fnc main():int{return f(1);}",
+  "initial_result": 42,
+  "edited_result": 43
+}
