@@ -19,3 +19,5 @@ The SMT model proves abstract output agreement under assumed common source
 semantics and sound exact-key reuse, preservation of both cache invariants,
 and failure rollback. It does not prove actual partition-key sufficiency,
 compiler lowering refinement, durable transactions or general zero-GC behavior.
+
+Additional fixture selectors `named` and `boolean` exercise reversed named argument order with duplicate-binding rejection, and typed Boolean conditional parameters with integer argument rejection. Each repeats the full transactional sequence. The typed-binding SMT model proves abstract permutation equivalence and admission predicates, not parser or ABI refinement.
