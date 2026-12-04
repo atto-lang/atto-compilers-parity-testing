@@ -13,3 +13,10 @@ Local solver execution: Z3 4.13.3.0, using its SMT-LIB evaluation API. The six-q
 The additional QF_LIA model in `formal/checked-i64-division-domain.smt2` uses an overapproximation of the magnitude of a mathematical truncating quotient. For nonzero divisors, its magnitude is at most the dividend magnitude; for absolute divisor one it is equal; for absolute divisor at least two, twice the quotient magnitude is at most the dividend magnitude. Its sign follows the operand signs. Every real truncating quotient satisfies these elementary bounds.
 
 Over this superset the solver proves that the overflow exception is exactly signed MIN divided by minus one, that overflow and division by zero are disjoint, and that nonexceptional quotients are representable. It does not prove the exact quotient algorithm or machine lowering. The expected six-query output is again three UNSAT followed by three SAT. Both exact proof blobs were executed locally with Z3 4.13.3.0 and verified against the committed blob IDs. Multiplication and backend-specific refinement remain open.
+
+
+## Product representability
+
+Two signed i64 operand magnitudes are at most 2^63, so their exact product magnitude is at most 2^126 and fits signed i128. For any i128 word, the SMT model proves that signed i64 range overflow is equivalent to a high half different from the sign fill of the low half, and equivalent to failed sign-extension round trip. The proof applies to an exact widened product; correctness of a backend's product calculation is a separate obligation.
+
+`formal/checked-i64-product-representability.smt2` executed locally using Z3 4.13.3.0: UNSAT, UNSAT, SAT, SAT, SAT. The three defective guards are unconditional wrapping, rejecting all negative high halves, and accepting either sign-filled high half without checking the low sign. Executed blob c3b87d3729bdcaa532c64c7309960da423e576ce; SHA256 0dcc1ff10691249eccfc54eb32020b3786d04695cfc89677571b59821489fc24. Exact full-width representability, not multiplication instruction refinement.
