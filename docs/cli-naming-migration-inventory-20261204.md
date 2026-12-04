@@ -57,3 +57,27 @@ All executable cells are NOT_EXECUTED in this inventory. Exact manifest
 readback is source evidence only. Do not mark a backend passed on this basis.
 Do not duplicate the existing guest parity runner; use reviewed adapters and
 the existing exact-head evidence contract.
+
+
+## Finite argument-preservation model
+
+The alias must preserve the logical argument vector (excluding argv[0]).
+For an identity mapping I, length(I(a)) = length(a), and every component
+I(a)[i] = a[i] by definition. No splitting, trimming, reordering, dropping
+empty values or Unicode normalization is permitted by this contract.
+Equality of the argument vectors is necessary, not sufficient, for
+observational CLI equivalence.
+
+The standalone Rust model at
+`tests/cli_alias_argument_model_v1.rs` enumerates vectors of length 0–4
+over nine representative tokens (including empty, whitespace, decomposed
+and composed Unicode, and option-looking arguments): 7,381 vectors.
+The independent interactive model executed 22,143 assertions and detected
+7/7 defective transforms. An initial corpus lacked boundary whitespace
+and missed the trimming mutant; the revised corpus detects it. The Rust
+file and real compiler CLI tests need independent execution evidence.
+
+```sh
+rustc --edition=2021 -D warnings --test tests/cli_alias_argument_model_v1.rs -o /tmp/cli-alias-model
+/tmp/cli-alias-model --nocapture
+```
