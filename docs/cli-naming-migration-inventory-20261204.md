@@ -81,3 +81,19 @@ file and real compiler CLI tests need independent execution evidence.
 rustc --edition=2021 -D warnings --test tests/cli_alias_argument_model_v1.rs -o /tmp/cli-alias-model
 /tmp/cli-alias-model --nocapture
 ```
+
+
+## Finite observation-equivalence model
+
+An observation is a five-component tuple (exit status, stdout, stderr,
+artifact identity, permitted effects). With missing evidence represented
+by None, certification is defined only when both observations exist and
+all five components agree. In particular, two missing observations do
+not constitute equivalence evidence.
+
+The independent finite model enumerates 64 distinct observations plus one
+missing-evidence state: 4,225 pairs, 16,900 assertions, and 7/7 defective
+gates detected (five omitted components and two permissive missing-evidence
+rules). A standalone Rust reproduction is provided in
+`tests/cli_alias_observation_model_v1.rs`. This is a bounded equality
+model, not a proof of the compiler implementations or arbitrary effects.
