@@ -4,6 +4,7 @@ on:
     paths:
       - 'tests/link-mode-publication-model.test.mjs'
       - 'formal/link-generation-lease.smt2'
+      - 'formal/package-instance-publication.smt2'
       - '.github/workflows/link-mode-publication-model.yml'
   workflow_dispatch:
 permissions:
@@ -37,3 +38,9 @@ jobs:
           z3 formal/link-generation-lease.smt2 | tee "$RUNNER_TEMP/lease-verdicts"
           printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/lease-verdicts"
           echo 'LINK_GENERATION_LEASE_PASS scope=ABSTRACT_INDUCTIVE_MODEL'
+      - name: Package identity, ABI and authorized publication
+        run: |
+          set -euo pipefail
+          z3 formal/package-instance-publication.smt2 | tee "$RUNNER_TEMP/package-verdicts"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/package-verdicts"
+          echo 'PACKAGE_INSTANCE_PUBLICATION_PASS scope=ABSTRACT_MODEL'
