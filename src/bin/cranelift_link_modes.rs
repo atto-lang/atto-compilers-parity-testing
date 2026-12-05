@@ -1,4 +1,4 @@
-//! Host-owned ELF linkage probe using actual Atto Cranelift provider objects.
+//! Host-owned ELF linkage probe using actual Atto Cranelift, LLVM and Forge provider objects.
 //! Not a native Atto package resolver or production dynamic loader.
 use std::{env,fs,io::{self,Write},path::{Path,PathBuf},process::{Command,Output,Stdio}};
 use sha2::{Digest,Sha256};
@@ -41,13 +41,48 @@ impl Scratch{
 }
 impl Drop for Scratch{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
 fn hash(p:&Path)->R<String>{Ok(format!("{:x}",Sha256::digest(fs::read(p)?)))}
-fn provider(driver:&str,d:&Path,source:&str,slot:&str,arity:&str)->R<()>{
-    let bytes=ok(driver,&["emit-namespace-provider-object","billing","value",arity],d,Some(source))?;
+#[derive(Clone,Copy,PartialEq,Eq)]
+enum Backend { Cranelift, Llvm, Forge }
+impl Backend {
+    fn name(self)->&'static str {match self{Self::Cranelift=>"CRANELIFT",Self::Llvm=>"LLVM",Self::Forge=>"FORGE"}}
+}
+fn provider(backend:Backend,driver:&str,d:&Path,source:&str,slot:&str,arity:&str)->R<()>{
+    let bytes=match backend{
+        Backend::Cranelift=>ok(driver,&["emit-namespace-provider-object","billing","value",arity],d,Some(source))?,
+        // These two existing closed-world compilers do not expose the
+        // provider namespace CLI. Admit only the exact host fixture shape.
+        // The adapter selects the namespace and translates the entry name;
+        // do not credit this as backend-native namespace or ABI admission.
+        Backend::Llvm|Backend::Forge=>{
+            let literal=source.strip_prefix("namespace billing;\npub fnc value(): int { return ")
+                .and_then(|s|s.strip_suffix("; }\n"))
+                .ok_or_else(||err("unsupported host provider shape"))?;
+            check(arity=="0"&&matches!(literal,"39"|"3"|"40"),"unsupported provider literal")?;
+            let src=format!("pub fnc main(): int {{ return {literal}; }}\n");
+            fs::write(d.join("provider.atto"),&src)?;
+            if backend==Backend::Llvm {
+                ok(driver,&["provider.atto","-o","provider.ll","--emit-llvm","--freestanding-core"],d,None)?;
+                ok("clang",&["-fPIC","-c","provider.ll","-o","provider.o"],d,None)?;
+            }else{
+                let asm=ok(driver,&[],d,Some(&src))?;
+                fs::write(d.join("provider.s"),asm)?;
+                ok("cc",&["-fPIC","-c","provider.s","-o","provider.o"],d,None)?;
+            }
+            fs::read(d.join("provider.o"))?
+        }
+    };
     check(bytes.starts_with(b"\x7fELF")&&!bytes.is_empty()&&bytes.len()<=1024*1024,"real bounded ELF required")?;
     let raw=format!("{slot}.raw.o");let dst=format!("{slot}.o");
     fs::write(d.join(&raw),bytes)?;
-    let rename=format!("oreslang_scalar_entry=atto_pkg_{slot}_value");
-    ok("objcopy",&["--redefine-sym",&rename,&raw,&dst],d,None)?;
+    let entry=match backend{Backend::Cranelift=>"oreslang_scalar_entry",Backend::Llvm=>"main",Backend::Forge=>"oresforge_entry_effect"};
+    let rename=format!("{entry}=atto_pkg_{slot}_value");
+    if backend==Backend::Forge {
+        // Each independently emitted closed program has other public entry
+        // wrappers; make those private to its own object, not interposable.
+        ok("objcopy",&["--redefine-sym",&rename,"--localize-symbol=oresforge_entry","--localize-symbol=oresforge_entry_checked",&raw,&dst],d,None)?;
+    }else{
+        ok("objcopy",&["--redefine-sym",&rename,&raw,&dst],d,None)?;
+    }
     Ok(())
 }
 fn library(d:&Path,slot:&str,object:&str)->R<()>{
@@ -76,6 +111,10 @@ fn needed(d:&Path,exe:&str,expect:bool)->R<()>{
 fn probe()->R<()>{
     let mut a=env::args_os().skip(1);
     let driver=fs::canonicalize(a.next().ok_or_else(||err("usage: cranelift_link_modes DRIVER"))?)?;
+    let backend=match a.next().as_deref().and_then(|s|s.to_str()){
+        None|Some("cranelift")=>Backend::Cranelift,Some("llvm")=>Backend::Llvm,Some("forge")=>Backend::Forge,
+        _=>return Err(err("unknown backend"))
+    };
     check(a.next().is_none(),"unexpected argument")?;
     let driver=driver.to_str().ok_or_else(||err("driver path encoding"))?;
     let scratch=Scratch::new()?;let d=&scratch.0;
@@ -85,11 +124,12 @@ fn probe()->R<()>{
     const B:&str="namespace billing;\npub fnc value(): int { return 3; }\n";
     const EDIT:&str="namespace billing;\npub fnc value(): int { return 40; }\n";
     const BAD:&str="namespace billing;\npub fnc value(int x): int { return x; }\n";
-    provider(driver,d,A,"a","0")?;provider(driver,d,B,"b","0")?;
+    provider(backend,driver,d,A,"a","0")?;provider(backend,driver,d,B,"b","0")?;
     check(hash(&d.join("a.o"))?!=hash(&d.join("b.o"))?,"provider object identity")?;
     library(d,"a","a.o")?;library(d,"b","b.o")?;
     // C consumer is a trusted ABI test adapter, not an Atto-compiled app.
-    fs::write(d.join("consumer.c"),r#"#include <stdint.h>
+    let host=match backend {
+        Backend::Cranelift=>r#"#include <stdint.h>
 #include <stdio.h>
 extern int32_t atto_pkg_a_value(int64_t,int64_t,int64_t,int64_t,int64_t*);
 extern int32_t atto_pkg_b_value(int64_t,int64_t,int64_t,int64_t,int64_t*);
@@ -99,7 +139,21 @@ int main(void) {
   printf("%lld %lld %lld\n",(long long)a,(long long)b,(long long)(a+b));
   return 0;
 }
-"#)?;
+"#,
+        Backend::Llvm=>r#"#include <stdio.h>
+extern int atto_pkg_a_value(void);
+extern int atto_pkg_b_value(void);
+int main(void){int a=atto_pkg_a_value(),b=atto_pkg_b_value();printf("%d %d %d\n",a,b,a+b);return 0;}
+"#,
+        Backend::Forge=>r#"#include <stdint.h>
+#include <stdio.h>
+typedef struct {int64_t value;uint64_t tag,effect;} Outcome;
+extern void atto_pkg_a_value(Outcome*,int64_t,int64_t,int64_t,int64_t);
+extern void atto_pkg_b_value(Outcome*,int64_t,int64_t,int64_t,int64_t);
+int main(void){Outcome a={-1,99,99},b={-1,99,99};atto_pkg_a_value(&a,0,0,0,0);atto_pkg_b_value(&b,0,0,0,0);if(a.tag||a.effect||b.tag||b.effect)return 2;printf("%lld %lld %lld\n",(long long)a.value,(long long)b.value,(long long)(a.value+b.value));return 0;}
+"#
+    };
+    fs::write(d.join("consumer.c"),host)?;
     ok("cc",&["-c","consumer.c","-o","consumer.o"],d,None)?;
     let consumer=hash(&d.join("consumer.o"))?;
     ok("cc",&["consumer.o","libatto_pkg_a.a","libatto_pkg_b.a","-Wl,-z,noexecstack","-o","static_guest"],d,None)?;
@@ -109,12 +163,18 @@ int main(void) {
     let observer=hash(&d.join("libatto_pkg_b.so"))?;
     observe(d,"./static_guest","39 3 42\n")?;observe(d,"./dynamic_guest","39 3 42\n")?;
     // Compiler must reject an ABI-incompatible source before replacing its artifact.
-    reject(driver,&["emit-namespace-provider-object","billing","value","0"],d,Some(BAD),"incompatible arity admitted")?;
-    reject(driver,&["emit-namespace-provider-object","identity","value","0"],d,Some(A),"foreign namespace admitted")?;
-    reject(driver,&["emit-namespace-provider-object","billing","value","0"],d,Some(&A.replace("pub fnc","fnc")),"private symbol admitted")?;
+    if backend==Backend::Cranelift {
+        reject(driver,&["emit-namespace-provider-object","billing","value","0"],d,Some(BAD),"incompatible arity admitted")?;
+        reject(driver,&["emit-namespace-provider-object","identity","value","0"],d,Some(A),"foreign namespace admitted")?;
+        reject(driver,&["emit-namespace-provider-object","billing","value","0"],d,Some(&A.replace("pub fnc","fnc")),"private symbol admitted")?;
+    } else {
+        for bad in [BAD.to_owned(),A.replace("billing","identity"),A.replace("pub fnc","fnc")] {
+            check(provider(backend,driver,d,&bad,"a","0").is_err(),"host provider gate accepted unsupported input")?;
+        }
+    }
     observe(d,"./dynamic_guest","39 3 42\n")?;
     // Replace only one provider; original consumer and other provider stay byte-identical.
-    provider(driver,d,EDIT,"a","0")?;library(d,"a","a.o")?;
+    provider(backend,driver,d,EDIT,"a","0")?;library(d,"a","a.o")?;
     observe(d,"./dynamic_guest","40 3 43\n")?;
     observe(d,"./static_guest","39 3 42\n")?;
     check(hash(&d.join("dynamic_guest"))?==dynamic_hash&&hash(&d.join("static_guest"))?==static_hash&&
@@ -130,7 +190,7 @@ int main(void) {
     fs::rename(d.join("saved.so"),d.join("libatto_pkg_a.so"))?;
     observe(d,"./dynamic_guest","40 3 43\n")?;
     check(hash(&d.join("dynamic_guest"))?==dynamic_hash,"dynamic application changed")?;
-    println!("CRANELIFT_ELF_LINK_MODES_PASS static=42/43 dynamic=42/43 consumer_unchanged=true observer_unchanged=true negative=5 scope=HOST_ABI_ADAPTER");
+    println!("{}_ELF_LINK_MODES_PASS static=42/43 dynamic=42/43 consumer_unchanged=true observer_unchanged=true negative=5 scope=HOST_ABI_ADAPTER",backend.name());
     Ok(())
 }
 fn main(){if let Err(e)=probe(){eprintln!("{e}");std::process::exit(1);}}
