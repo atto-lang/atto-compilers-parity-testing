@@ -39,6 +39,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Research host model and pinned evidence inventory (not guest parity)
+        run: node scripts/check-research-wave2.mjs --self-test
+      - name: Validate shared lazy division corpus and negative controls (host only)
+        run: node scripts/check-research-lazy-division.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: ./node_modules/.bin/tsp compile contracts/v1/conformance-evidence.tsp --no-emit
       - run: cargo install --locked --version 1.262.0 wasm-tools

@@ -1,0 +1,70 @@
+{
+  "schema": "atto.research-continuation-evidence.v1",
+  "scope": "Scoped host differential execution in JS tool runtime and local Z3 abstract obligations. Not full-tree CI, guest execution, native scheduler proof or cross-backend semantic equivalence.",
+  "entries": [
+    {
+      "repo": "atto-lang/atto-source.js",
+      "pr": 741,
+      "artifact_commit": "9c5e3ee94a28582547503145c2b52f22a3fb89c7",
+      "source": {
+        "path": "src/select-continuation-fence.mjs",
+        "blob": "14275f151261829d9cf50d2443ac46e2a8297b44"
+      },
+      "test": {
+        "path": "tests/research-select-continuation-differential.test.mjs",
+        "blob": "a687f8796a395d4f8988394ce1becbc969b396dc",
+        "traces": 59049,
+        "transitions": 295245,
+        "boundary_controls": 6,
+        "result": "PASS_SCOPED_HOST"
+      },
+      "proof": {
+        "path": "formal/ResearchTwoSlotContinuationV1.smt2",
+        "blob": "400aba6c6d4a2e325f6dcbcbceafac7a0925d937",
+        "solver": "Z3",
+        "observed": [
+          "unsat",
+          "unsat",
+          "unsat",
+          "unsat",
+          "unsat",
+          "unsat",
+          "unsat",
+          "unsat",
+          "unsat",
+          "unsat",
+          "sat",
+          "sat",
+          "sat"
+        ],
+        "scope": "serialized two-slot abstraction; authenticated identities assumed; no implementation refinement"
+      },
+      "ci": "NOT_VERIFIED"
+    },
+    {
+      "repo": "atto-lang/atto-source.wasm",
+      "pr": 684,
+      "artifact_commit": "7aaa318a8c7073a3008fc1f762858f29abbacd36",
+      "source": {
+        "path": "src/pinned-continuation-gate.mjs",
+        "blob": "08c6c4a940c9c0fae8c996c4597c86003f49d4c0"
+      },
+      "test": {
+        "path": "tests/research-pinned-continuation-differential.test.mjs",
+        "blob": "c747f4f724dd10f9e8428774a694479984b1f5a9",
+        "traces": 100000,
+        "transitions": 500000,
+        "boundary_controls": 5,
+        "long_trace_controls": 1,
+        "result": "PASS_SCOPED_HOST"
+      },
+      "ci": "NOT_VERIFIED"
+    }
+  ],
+  "remaining": [
+    "Run committed suites on exact PR heads",
+    "Relate native Forge and .NET lifecycle implementations to common trace obligations",
+    "Establish actual compiler-generated guest execution",
+    "Reconcile Rust legacy PRs #47/#49/#53/#54 with newer #73/#75/#411/#449/#596/#988 and current main; no supersession claimed without full semantic review"
+  ]
+}
