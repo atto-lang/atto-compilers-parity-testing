@@ -1,6 +1,6 @@
 // Local-only research verification. No cloning, networking, credentials or CI attestation.
 // Usage: node scripts/check-research-wave2.mjs /path/to/authorized/checkouts
-// Optional: --self-test checks just the local parity repository's pinned artifact.
+// Optional: --self-test checks the parity model blob at local HEAD (shallow checkout supported).
 import {readFileSync,realpathSync} from "node:fs";
 import {resolve,dirname,join,sep} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -39,12 +39,12 @@ for(const e of entries){
  try{
   const checkout=self?root:realpathSync(join(parent,e.repository.split("/")[1]));
   requireThat(self||checkout.startsWith(parent+sep),"checkout outside authorized root");
-  const read=p=>run("git",["--no-replace-objects","show",e.artifact_commit+":"+p],checkout);
+  const read=p=>run("git",["--no-replace-objects","show",(self?"HEAD":e.artifact_commit)+":"+p],checkout);
   const bytes=read(e.host_model.path);
   requireThat(blob(bytes)===e.host_model.git_blob_sha1,"host blob mismatch");
   const out=run(process.execPath,["--input-type=module"],checkout,bytes).toString("utf8").trim();
   requireThat(out==="host model assertions passed","unexpected model result");
-  console.log(e.repository+" HOST_ONLY_PASS "+e.artifact_commit);
+  console.log(e.repository+" HOST_ONLY_PASS "+(self?"HEAD matching pinned blob":e.artifact_commit));
   if(e.abstract_smt){
    const proof=read(e.abstract_smt.path);
    const status=run("z3",["-in"],checkout,proof).toString("utf8").trim().split(/\s+/);
