@@ -12,7 +12,9 @@
           "node",
           "scripts/research-multiparty-projection-v1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "bf662e77081b118ca3852464b134c0b362f7a6ab",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "protocol branch informed/uninformed participants; reject invalid graph",
       "guest_status": "NOT_VERIFIED",
@@ -28,7 +30,9 @@
           "node",
           "reference/research-capture-summary-v1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "98a56070d03be00763daf6e14ea71e5930d23a82",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "recursive calls propagate capability effects; unknown call rejected",
       "guest_status": "NOT_VERIFIED",
@@ -44,7 +48,9 @@
           "node",
           "models/research-schedule-independence-v1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "1f651515a74e5c230937250e5f0eab31b6b648fa",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "replay distinct actor turns and retain dependent order",
       "guest_status": "NOT_VERIFIED",
@@ -60,7 +66,9 @@
           "node",
           "formal/research-checked-fold-validation-v1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "f085fb2e0d949e50f8d5d62667c5dbe0003735f7",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "checked overflow and source fault order across optimization levels",
       "guest_status": "NOT_VERIFIED",
@@ -76,11 +84,26 @@
           "node",
           "formal/research-place-prefix-oracle-v1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "0f26ae9c4c4e3fd61f24b77b1aacd21d8ae8fa31",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "disjoint product loans allowed; alias, union and prefix conflict rejected",
       "guest_status": "NOT_VERIFIED",
-      "exact_head_ci": "NOT_VERIFIED"
+      "exact_head_ci": "NOT_VERIFIED",
+      "integration_candidate": {
+        "commit": "75c46f9c6bf12f5fff3a7c64a38c961d3f195b22",
+        "path": "tests/research_projected_leaf_oracle.rs",
+        "reproduce": [
+          "cargo",
+          "test",
+          "--locked",
+          "--test",
+          "research_projected_leaf_oracle"
+        ],
+        "scope": "restricted typed IR checker, not compiled guest",
+        "status": "NOT_EXECUTED"
+      }
     },
     {
       "repository": "atto-lang/atto-source.java",
@@ -92,7 +115,9 @@
           "node",
           "formal/ResearchClosureCaptureEscapeV1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "aeed005819cfee47f18aaad370f1fd59ca427151",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "nested mutable actor capture cannot escape critical extent",
       "guest_status": "NOT_VERIFIED",
@@ -108,7 +133,9 @@
           "node",
           "formal/ResearchCheckedSelectSpeculationV1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "3eab8342ced38245a4e4a98ab059043d658b8654",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "abstract_smt": {
         "path": "formal/ResearchCheckedSelectSpeculationV1.smt2",
@@ -136,7 +163,9 @@
           "node",
           "spikes/research-component-resource-state-v1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "f0e86078e22f435d41c6d084b8de91fbb4ce952b",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "stale offer completion rejected, transferred resource dropped once",
       "guest_status": "NOT_VERIFIED",
@@ -152,7 +181,9 @@
           "node",
           "formal/ResearchTaskScopeJoinV1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "109b76c7e60ca27c26171f639c0434238ac78f07",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "abstract_smt": {
         "path": "formal/ResearchTaskScopeJoinV1.smt2",
@@ -180,7 +211,9 @@
           "node",
           "formal/ResearchUniqueAllocationReuseV1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "1a152ab0241939bf6bf6fd4a01591a0d6d2090ed",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "allocation reuse denied for live alias, pin, generation mismatch or invalid alignment",
       "guest_status": "NOT_VERIFIED",
@@ -196,7 +229,9 @@
           "node",
           "formal/ResearchCheckedMulStrengthReductionV1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "3ef07b65d790bea59e2187736b4fefcdd3b8af20",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "abstract_smt": {
         "path": "formal/ResearchCheckedMulStrengthReductionV1.smt2",
@@ -212,7 +247,20 @@
       },
       "guest_obligation": "checked signed multiply-by-eight versus staged doubling, boundary overflow",
       "guest_status": "NOT_VERIFIED",
-      "exact_head_ci": "NOT_VERIFIED"
+      "exact_head_ci": "NOT_VERIFIED",
+      "integration_candidate": {
+        "commit": "028e9e24ec57df893cd0a2c05a36946cedf57a28",
+        "path": "tests/research_checked_mul8_native.rs",
+        "reproduce": [
+          "cargo",
+          "test",
+          "--locked",
+          "--test",
+          "research_checked_mul8_native"
+        ],
+        "scope": "native compiler-generated objects and runtime ABI",
+        "status": "NOT_EXECUTED"
+      }
     },
     {
       "repository": "atto-lang/atto-source.rs",
@@ -224,7 +272,9 @@
           "node",
           "formal/ResearchArenaEscapeClosureV1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "3e027eb2ca672daff50bb791ec5e611d78190df0",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "nested short lifetime or foreign actor region cannot escape",
       "guest_status": "NOT_VERIFIED",
@@ -240,7 +290,9 @@
           "node",
           "formal/ResearchFiniteTypeNarrowingV1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "112d6cbca4f1dbaf77b9c29715d612ff6c077ea4",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "first-match and distinct nominal tags with equal spelling",
       "guest_status": "NOT_VERIFIED",
@@ -256,7 +308,9 @@
           "node",
           "reference/research-protocol-upgrade-simulation-v1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "9b9e948ba7092652dc2da308684792d70b68e088",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "guest_obligation": "upgrade preserves accepted payloads, terminal observation and migration state",
       "guest_status": "NOT_VERIFIED",
@@ -272,7 +326,9 @@
           "node",
           "tests/research-resource-envelope-v1.mjs"
         ],
-        "evidence": "HOST_ONLY_ASSERTIONS"
+        "evidence": "HOST_ONLY_ASSERTIONS",
+        "git_blob_sha1": "86bec3a7dff3275a8fb12fbfc626d7c6c4160b68",
+        "observation": "PINNED_HOST_ASSERTIONS_REEXECUTED_IN_JS_TOOL_RUNTIME"
       },
       "abstract_smt": {
         "path": "tests/ResearchResourceEnvelopeV1.smt2",
