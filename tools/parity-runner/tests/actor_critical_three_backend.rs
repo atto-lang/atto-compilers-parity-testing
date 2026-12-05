@@ -53,10 +53,19 @@ fn actor_critical_contract_is_staged_not_false_certified() {
     assert_eq!(c["performance_gate"]["not_proved_by_fixture"], true);
     let required_proofs = c["admission"]["requires"].as_array().unwrap();
     assert!(required_proofs.len() >= 10);
-    for gate in ["actual_parser_type_and_borrow_checker", "executed_guest_output",
-                 "targeted_semantic_diagnostic_not_generic_parse_error",
-                 "nonzero_runner_and_steps", "no_backend_substitution"] {
-        assert!(required_proofs.iter().any(|item| item.as_str() == Some(gate)), "missing {gate}");
+    for gate in [
+        "actual_parser_type_and_borrow_checker",
+        "executed_guest_output",
+        "targeted_semantic_diagnostic_not_generic_parse_error",
+        "nonzero_runner_and_steps",
+        "no_backend_substitution",
+    ] {
+        assert!(
+            required_proofs
+                .iter()
+                .any(|item| item.as_str() == Some(gate)),
+            "missing {gate}"
+        );
     }
 }
 
@@ -83,7 +92,10 @@ fn positive_fixture_is_the_exact_unchanged_four_broker_git_blob() {
         .expect("Git is required to authenticate the source blob");
     assert!(output.status.success(), "Git source hash failed");
     let observed = String::from_utf8(output.stdout).unwrap();
-    assert_eq!(observed.trim(), c["positive"]["git_blob_sha"].as_str().unwrap());
+    assert_eq!(
+        observed.trim(),
+        c["positive"]["git_blob_sha"].as_str().unwrap()
+    );
     assert_eq!(c["positive"]["status"], "AUTHORED_NOT_EXECUTED");
 }
 
