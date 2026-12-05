@@ -10,8 +10,9 @@ function verify_vectors(make) {
     // Independent representability oracle: signed 64-bit roundtrip.
     const ok=BigInt.asIntN(64,n)===n;
     check(row.expected.kind===(ok?'return':'overflow'));
-    check(ok?row.expected.value===String(n)&&row.expected.guest_exit===42:row.expected.guest_exit===null);
+    check(ok?row.expected.value===String(n)&&row.expected.guest_exit===42:row.expected.guest_exit===null&&row.expected.code==='integer_overflow');
     check(row.source.includes('fnc calculate(')&&row.source.includes('pub fnc main(): int'));
+    check(row.profile==='checked-i64-v1'&&row.source.startsWith('// oreslang:checked-i64-v1\n'));
     stats[row.operator][row.expected.kind]++;
   }
   for(const s of Object.values(stats))check(s.return>0&&s.overflow>0);
