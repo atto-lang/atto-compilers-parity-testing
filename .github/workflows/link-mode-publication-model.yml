@@ -1,0 +1,30 @@
+name: Bounded link mode publication model (reference only)
+on:
+  pull_request:
+    paths:
+      - 'tests/link-mode-publication-model.test.mjs'
+      - '.github/workflows/link-mode-publication-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact head and execute bounded reference model
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git hash-object tests/link-mode-publication-model.test.mjs)" = "$(git rev-parse HEAD:tests/link-mode-publication-model.test.mjs)"
+          node --version
+          node tests/link-mode-publication-model.test.mjs | tee "$RUNNER_TEMP/link-mode-model.json"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(r.keyPairs!==65536||r.cases!==4194304||r.accepted!==512||r.rejected!==4193792||r.histories!==524288||Object.keys(r.omissionWitnesses).length!==8||Object.keys(r.gateWitnesses).length!==6||[...Object.values(r.omissionWitnesses),...Object.values(r.gateWitnesses)].some(x=>x<=0))process.exit(1)' "$RUNNER_TEMP/link-mode-model.json"
+          echo 'SCOPE=BOUNDED_REFERENCE_ONLY GUEST_EXECUTION=NOT_EXECUTED'
