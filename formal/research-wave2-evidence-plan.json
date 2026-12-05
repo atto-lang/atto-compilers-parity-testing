@@ -1,0 +1,294 @@
+{
+  "schema": "atto.research-evidence-plan.v1",
+  "scope": "Non-promoting research inventory. Pinned artifact commits, not moving PR heads. No trusted CI receipts or guest execution claimed. Run only in authorized local checkouts. Never export private source by default.",
+  "entries": [
+    {
+      "repository": "atto-lang/atto-spec",
+      "pr": 525,
+      "artifact_commit": "60c59a73af3307dbd621ca1a3ffd8bf119f9081a",
+      "host_model": {
+        "path": "scripts/research-multiparty-projection-v1.mjs",
+        "reproduce": [
+          "node",
+          "scripts/research-multiparty-projection-v1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "protocol branch informed/uninformed participants; reject invalid graph",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-common-source",
+      "pr": 266,
+      "artifact_commit": "18da4ba3370960a91dbc835363d34c4172dc9183",
+      "host_model": {
+        "path": "reference/research-capture-summary-v1.mjs",
+        "reproduce": [
+          "node",
+          "reference/research-capture-summary-v1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "recursive calls propagate capability effects; unknown call rejected",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-platform-conformance",
+      "pr": 1267,
+      "artifact_commit": "6a150963e1654bbc4c0f820d4c455bf5e2a8c65c",
+      "host_model": {
+        "path": "models/research-schedule-independence-v1.mjs",
+        "reproduce": [
+          "node",
+          "models/research-schedule-independence-v1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "replay distinct actor turns and retain dependent order",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-compilers-parity-testing",
+      "pr": 90,
+      "artifact_commit": "72c8b922bcdff665b633cd5064f73aab28efbdff",
+      "host_model": {
+        "path": "formal/research-checked-fold-validation-v1.mjs",
+        "reproduce": [
+          "node",
+          "formal/research-checked-fold-validation-v1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "checked overflow and source fault order across optimization levels",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-borrow-checker.rs",
+      "pr": 90,
+      "artifact_commit": "4076c06fbbeeb079126aedc644ca1742101d3c0d",
+      "host_model": {
+        "path": "formal/research-place-prefix-oracle-v1.mjs",
+        "reproduce": [
+          "node",
+          "formal/research-place-prefix-oracle-v1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "disjoint product loans allowed; alias, union and prefix conflict rejected",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.java",
+      "pr": 3173,
+      "artifact_commit": "577cbef079f51afa531027b8e2f3f6fee62140b0",
+      "host_model": {
+        "path": "formal/ResearchClosureCaptureEscapeV1.mjs",
+        "reproduce": [
+          "node",
+          "formal/ResearchClosureCaptureEscapeV1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "nested mutable actor capture cannot escape critical extent",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.llvm",
+      "pr": 1706,
+      "artifact_commit": "5e0a5345b04dfb447028647d3543b820db920176",
+      "host_model": {
+        "path": "formal/ResearchCheckedSelectSpeculationV1.mjs",
+        "reproduce": [
+          "node",
+          "formal/ResearchCheckedSelectSpeculationV1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "abstract_smt": {
+        "path": "formal/ResearchCheckedSelectSpeculationV1.smt2",
+        "reproduce": [
+          "z3",
+          "formal/ResearchCheckedSelectSpeculationV1.smt2"
+        ],
+        "expected": [
+          "unsat",
+          "sat"
+        ],
+        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT"
+      },
+      "guest_obligation": "inactive checked division must not fault",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.wasm",
+      "pr": 684,
+      "artifact_commit": "1d3e0fe98ce0b321067f256b702f1c39a8fec601",
+      "host_model": {
+        "path": "spikes/research-component-resource-state-v1.mjs",
+        "reproduce": [
+          "node",
+          "spikes/research-component-resource-state-v1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "stale offer completion rejected, transferred resource dropped once",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.net",
+      "pr": 760,
+      "artifact_commit": "aa2f7b827649e1b6b8fa4f00abaf4d9accea0286",
+      "host_model": {
+        "path": "formal/ResearchTaskScopeJoinV1.mjs",
+        "reproduce": [
+          "node",
+          "formal/ResearchTaskScopeJoinV1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "abstract_smt": {
+        "path": "formal/ResearchTaskScopeJoinV1.smt2",
+        "reproduce": [
+          "z3",
+          "formal/ResearchTaskScopeJoinV1.smt2"
+        ],
+        "expected": [
+          "unsat",
+          "sat"
+        ],
+        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT"
+      },
+      "guest_obligation": "stale child ticket cannot join successor; no dispose before join",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.forge",
+      "pr": 786,
+      "artifact_commit": "06a135ab8a64d7ec8a6e1ad64a97687617bc2c33",
+      "host_model": {
+        "path": "formal/ResearchUniqueAllocationReuseV1.mjs",
+        "reproduce": [
+          "node",
+          "formal/ResearchUniqueAllocationReuseV1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "allocation reuse denied for live alias, pin, generation mismatch or invalid alignment",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.cranelift",
+      "pr": 604,
+      "artifact_commit": "ab9a0116997bfa8ff7927f8d757b276d5c652aaa",
+      "host_model": {
+        "path": "formal/ResearchCheckedMulStrengthReductionV1.mjs",
+        "reproduce": [
+          "node",
+          "formal/ResearchCheckedMulStrengthReductionV1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "abstract_smt": {
+        "path": "formal/ResearchCheckedMulStrengthReductionV1.smt2",
+        "reproduce": [
+          "z3",
+          "formal/ResearchCheckedMulStrengthReductionV1.smt2"
+        ],
+        "expected": [
+          "unsat",
+          "sat"
+        ],
+        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT"
+      },
+      "guest_obligation": "checked signed multiply-by-eight versus staged doubling, boundary overflow",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.rs",
+      "pr": 1440,
+      "artifact_commit": "5fcc2f03d9d3d563d8ce960c02e7cb178421a870",
+      "host_model": {
+        "path": "formal/ResearchArenaEscapeClosureV1.mjs",
+        "reproduce": [
+          "node",
+          "formal/ResearchArenaEscapeClosureV1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "nested short lifetime or foreign actor region cannot escape",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.js",
+      "pr": 738,
+      "artifact_commit": "4693736921a576d4de481730ef479435177718fd",
+      "host_model": {
+        "path": "formal/ResearchFiniteTypeNarrowingV1.mjs",
+        "reproduce": [
+          "node",
+          "formal/ResearchFiniteTypeNarrowingV1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "first-match and distinct nominal tags with equal spelling",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-hot-loading-tests",
+      "pr": 12,
+      "artifact_commit": "5ea427adbea28b0aa1aa2a6ff16f3c8ffa7c9e69",
+      "host_model": {
+        "path": "reference/research-protocol-upgrade-simulation-v1.mjs",
+        "reproduce": [
+          "node",
+          "reference/research-protocol-upgrade-simulation-v1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "guest_obligation": "upgrade preserves accepted payloads, terminal observation and migration state",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-target-profiles",
+      "pr": 34,
+      "artifact_commit": "b1d0584990b98f7d13feff8d1a58c5303bb616a2",
+      "host_model": {
+        "path": "tests/research-resource-envelope-v1.mjs",
+        "reproduce": [
+          "node",
+          "tests/research-resource-envelope-v1.mjs"
+        ],
+        "evidence": "HOST_ONLY_ASSERTIONS"
+      },
+      "abstract_smt": {
+        "path": "tests/ResearchResourceEnvelopeV1.smt2",
+        "reproduce": [
+          "z3",
+          "tests/ResearchResourceEnvelopeV1.smt2"
+        ],
+        "expected": [
+          "unsat",
+          "sat"
+        ],
+        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT"
+      },
+      "guest_obligation": "parallel child peak charged, unknown bounds refused",
+      "guest_status": "NOT_VERIFIED",
+      "exact_head_ci": "NOT_VERIFIED"
+    }
+  ]
+}
