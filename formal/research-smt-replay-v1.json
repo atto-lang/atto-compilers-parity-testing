@@ -7,7 +7,7 @@
       "repository": "atto-lang/atto-source.llvm",
       "commit": "5e0a5345b04dfb447028647d3543b820db920176",
       "path": "formal/ResearchCheckedSelectSpeculationV1.smt2",
-      "blob": "4dacb30fc5d09a7621dd3f8c5f2cc53c7b2812",
+      "blob": "4dacb30fc5d09a7621dd3f8c5f5f2cc53c7b2812",
       "expected": [
         "unsat",
         "sat"
