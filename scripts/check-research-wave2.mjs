@@ -24,7 +24,7 @@ function validate(m){
   requireThat(/^atto-lang\/[a-zA-Z0-9_.-]+$/.test(e.repository)&&!repos.has(e.repository),"invalid or duplicate repo");repos.add(e.repository);
   requireThat(hex(e.artifact_commit)&&hex(e.host_model.git_blob_sha1)&&safePath(e.host_model.path)&&e.host_model.path.endsWith(".mjs"),"invalid host pin");
   requireThat(e.guest_status==="NOT_VERIFIED"&&e.exact_head_ci==="NOT_VERIFIED","unexpected evidence promotion");
-  if(e.abstract_smt)requireThat(safePath(e.abstract_smt.path)&&e.abstract_smt.path.endsWith(".smt2")&&JSON.stringify(e.abstract_smt.expected)==='["unsat","sat"]',"invalid SMT plan");
+  if(e.abstract_smt)requireThat(hex(e.abstract_smt.git_blob_sha1)&&safePath(e.abstract_smt.path)&&e.abstract_smt.path.endsWith(".smt2")&&JSON.stringify(e.abstract_smt.expected)==='["unsat","sat"]',"invalid SMT plan");
  }
 }
 validate(manifest);
@@ -47,6 +47,7 @@ for(const e of entries){
   console.log(e.repository+" HOST_ONLY_PASS "+(self?"HEAD matching pinned blob":e.artifact_commit));
   if(e.abstract_smt){
    const proof=read(e.abstract_smt.path);
+   requireThat(blob(proof)===e.abstract_smt.git_blob_sha1,"SMT blob mismatch");
    const status=run("z3",["-in"],checkout,proof).toString("utf8").trim().split(/\s+/);
    requireThat(JSON.stringify(status)===JSON.stringify(e.abstract_smt.expected),"wrong SMT result");
    console.log(e.repository+" ABSTRACT_SMT_PASS (not backend refinement)");
