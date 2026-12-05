@@ -147,7 +147,8 @@
           "unsat",
           "sat"
         ],
-        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT"
+        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT",
+        "git_blob_sha1": "4dacb30fc5d09a7621dd3f8c5f2cc53c7b2812"
       },
       "guest_obligation": "inactive checked division must not fault",
       "guest_status": "NOT_VERIFIED",
@@ -195,7 +196,8 @@
           "unsat",
           "sat"
         ],
-        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT"
+        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT",
+        "git_blob_sha1": "59e5cef43bf4653f7f6dcb1b071cf228a8624507"
       },
       "guest_obligation": "stale child ticket cannot join successor; no dispose before join",
       "guest_status": "NOT_VERIFIED",
@@ -243,7 +245,8 @@
           "unsat",
           "sat"
         ],
-        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT"
+        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT",
+        "git_blob_sha1": "49f01c559fdfad87410064667d435dfe7f142a1d"
       },
       "guest_obligation": "checked signed multiply-by-eight versus staged doubling, boundary overflow",
       "guest_status": "NOT_VERIFIED",
@@ -340,7 +343,8 @@
           "unsat",
           "sat"
         ],
-        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT"
+        "evidence": "LOCAL_ABSTRACT_SOLVER_RESULT_NOT_BACKEND_REFINEMENT",
+        "git_blob_sha1": "67c9f48f2c7da5918ecca14900a1b21fb10da711"
       },
       "guest_obligation": "parallel child peak charged, unknown bounds refused",
       "guest_status": "NOT_VERIFIED",
