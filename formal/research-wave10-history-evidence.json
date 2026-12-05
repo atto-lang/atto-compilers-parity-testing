@@ -1,0 +1,70 @@
+{
+  "schema": "atto.research-native-history-evidence.v1",
+  "scope": "Bounded sampled real concurrent host operations, not a complete linearizability theorem, guest scheduler proof, TSAN run, or independent LLVM/Forge implementations.",
+  "native": {
+    "source_blob": "bcebf672c7c7c1bdc2a9dff5b96b51179c7f0ec5",
+    "test_blob": "faf7d74ed2fbf93d46d2a155c2c5ef722a5d0ae9",
+    "test_path": "tests/research_continuation_history_test.cpp",
+    "configurations": [
+      "clang++ -O0",
+      "clang++ -O2",
+      "g++ -O0",
+      "g++ -O2"
+    ],
+    "flags": [
+      "-std=c++20",
+      "-Wall",
+      "-Wextra",
+      "-Wpedantic",
+      "-Werror",
+      "-pthread",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all"
+    ],
+    "histories_per_config": 10000,
+    "operations_per_config": 30000,
+    "negative_control_types": 2,
+    "observed": "PASS_SCOPED_HOST_ALL_4_CONFIGS",
+    "repositories": [
+      {
+        "repo": "atto-lang/atto-source.forge",
+        "pr": 784,
+        "commit": "f3d6b7aec8a4211b8abe7c540358ca8be71dc4af",
+        "integration_commit": "feb971d6c5b5dc8620cddbd11beecfad4d65b2c8",
+        "source_path": "shared/oreslang/runtime/NativeSelectContinuationFence.hpp",
+        "ctest": "STAGED_NOT_EXECUTED"
+      },
+      {
+        "repo": "atto-lang/atto-source.llvm",
+        "pr": 1706,
+        "commit": "c3e4fcd4c215579820c62fffec903b3a33202a69",
+        "source_path": "src/main/cpp/oreslang/runtime/NativeSelectContinuationFence.hpp",
+        "ctest": "NOT_WIRED"
+      }
+    ]
+  },
+  "java": {
+    "repo": "atto-lang/atto-source.java",
+    "pr": 3173,
+    "commit": "b6617ad24655a4d526d2da87a2b962b4f38b0636",
+    "source_blob": "36cda2410ef465e9c005a82f209c929e8afe1989",
+    "test_blob": "4c3d06557955605e9b0f20833e8584209ec5aaf1",
+    "test_path": "src/test/java/dev/oreslang/runtime/ResearchActorContinuationReplayTest.java",
+    "planned_traces": 16807,
+    "planned_transitions": 84035,
+    "observed": "NOT_EXECUTED",
+    "scope": "Different ordinary and source cleanup sealing contract; no forced equivalence"
+  },
+  "cranelift": {
+    "repo": "atto-lang/atto-source.cranelift",
+    "pr": 604,
+    "prior_head": "c89e2f9817f3d7c2db24d92ae442206e5941bed2",
+    "format_fix": "0a358504ee5afbec1553b7a6879ce93a52235b91",
+    "format_job": 145733401428,
+    "lock_policy_job": 145733402263,
+    "unresolved": "unapproved manifest section; other rustfmt failures; no policy bypass",
+    "status": "PENDING_NEW_HEAD_CI"
+  },
+  "guest_execution": "NOT_VERIFIED",
+  "merge_count": 0
+}
