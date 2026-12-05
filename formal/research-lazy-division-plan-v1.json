@@ -10,28 +10,37 @@
     {
       "repository": "atto-lang/atto-source.java",
       "pr": 3173,
-      "artifact_commit": "ba14699569dddeb7a9770835ef385474770b203b",
-      "observed_head": "ba14699569dddeb7a9770835ef385474770b203b",
+      "artifact_commit": "27cb1117284034e5bb57b8dda2c46a91c6797553",
+      "observed_head": "27cb1117284034e5bb57b8dda2c46a91c6797553",
       "head_matches": true,
       "draft": true,
       "route": "jvm",
-      "scope": "wrapper checks 65 full-width values; 7 faults outstanding",
-      "runner": "tests/research-lazy-division-guest.mjs",
-      "runner_blob": "6468c053a36c61a4e01a227382b3fd0dc987035d",
-      "status": "NOT_EXECUTED"
+      "scope": "Per-case main wrapper; 65 full-width values and 7 distinct PolyglotException diagnostics; JVM/Truffle only, Native Image not verified",
+      "runner": "src/test/java/dev/oreslang/ResearchLazyDivisionGuestTest.java",
+      "runner_blob": "f523472c28c959f4a4af88cfaa14e59287282c7b",
+      "status": "NOT_EXECUTED",
+      "reproduce": [
+        "mvn",
+        "-Dtest=ResearchLazyDivisionGuestTest",
+        "test"
+      ]
     },
     {
       "repository": "atto-lang/atto-source.net",
       "pr": 760,
-      "artifact_commit": "2d82fda372758a53c91fa782ac85f50407f88e0d",
-      "observed_head": "2d82fda372758a53c91fa782ac85f50407f88e0d",
+      "artifact_commit": "5663761814abcf194e5203961c8630ea9aabac7c",
+      "observed_head": "5663761814abcf194e5203961c8630ea9aabac7c",
       "head_matches": true,
       "draft": true,
       "route": "native-aot",
-      "scope": "wrapper checks 65 full-width values; 7 faults outstanding",
+      "scope": "NativeAOT publication; wrapper checks 65 full-width values plus 7 exact host fault diagnostics; not guest Error ABI",
       "runner": "tests/research-lazy-division-guest.mjs",
-      "runner_blob": "22b7fe7766395d192848024adfaecf274b356fab",
-      "status": "NOT_EXECUTED"
+      "runner_blob": "821592143359cd39898b6c50397ad6b94ae14baa",
+      "status": "NOT_EXECUTED",
+      "reproduce": [
+        "node",
+        "tests/research-lazy-division-guest.mjs"
+      ]
     },
     {
       "repository": "atto-lang/atto-source.wasm",
