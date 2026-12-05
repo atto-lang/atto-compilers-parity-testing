@@ -2,7 +2,8 @@
 
 One byte-identical closed scalar Atto corpus drives Forge, LLVM and Cranelift.
 Run the temporary test adapter against a clean pinned compiler checkout:
-`python3 fixtures/native-incremental-publication/run.py BACKEND CHECKOUT SHA`.
+`cargo run --locked --bin native_publication_parity -- BACKEND CHECKOUT SHA [scalar|named|boolean]`.
+The adapter accepts either exact historical or rustfmt-normalized Rust test module anchor and rejects ambiguous anchors. The fixture byte hashes and all transactional checks remain mandatory.
 The adapter uses the compiler's existing native test helpers, not a substitute
 interpreter or a JIT. Rust test-only source is restored after execution; the
 receipt therefore qualifies the pinned implementation plus this explicit harness,
