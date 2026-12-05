@@ -13,9 +13,9 @@ export function arithmetic_vectors() {
         const args = op==='neg' ? literal(a) : literal(a)+', '+literal(b);
         const parameters = op==='neg' ? 'int a' : 'int a, int b';
         const body = ok ? 'if calculate('+args+') eq '+literal(n)+' then return 42; fi return 1;' : 'return calculate('+args+');';
-        vectors.push({id:op+'_'+i+'_'+j,operator:op,operands:op==='neg'?[String(a)]:[String(a),String(b)],
-          expected:ok?{kind:'return',value:String(n),guest_exit:42}:{kind:'overflow',guest_exit:null},
-          source:'fnc calculate('+parameters+'): int { return '+expression+'; }\npub fnc main(): int { '+body+' }\n'});
+        vectors.push({id:op+'_'+i+'_'+j,profile:'checked-i64-v1',operator:op,operands:op==='neg'?[String(a)]:[String(a),String(b)],
+          expected:ok?{kind:'return',value:String(n),guest_exit:42}:{kind:'overflow',code:'integer_overflow',guest_exit:null},
+          source:'// oreslang:checked-i64-v1\nfnc calculate('+parameters+'): int { return '+expression+'; }\npub fnc main(): int { '+body+' }\n'});
       }
     }
   }
