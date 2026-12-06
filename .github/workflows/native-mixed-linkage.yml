@@ -34,6 +34,8 @@ jobs:
           }
           fetch_public "$RUNNER_TEMP/forge" atto-source.forge 93bdc087124faa04f76fd54ceff9450dfc854581
           fetch_public "$RUNNER_TEMP/clif" atto-source.cranelift cf1e9a0a23826670e8dd72e861c19addef850628
+          fetch_public "$RUNNER_TEMP/clif-provider" atto-source.cranelift 81b7863dcc334b06d65d33daeca39cf9b4af6106
+          test "$(git -C "$RUNNER_TEMP/clif-provider" rev-parse HEAD^{tree})" = dc7db874b2f9d2868d49e7b9d5bccfb60990cc7b
           fetch_public "$RUNNER_TEMP/parity" atto-compilers-parity-testing "$FIXTURE_SHA"
           cd "$RUNNER_TEMP/parity"
           test "$(git hash-object fixtures/native-mixed-linkage/mixed_scalar_bridge.c)" = 8f70f1e8d50fe5623d9139cd20b8793c34543396
@@ -59,6 +61,8 @@ jobs:
           g++ -std=c++20 -O2 -I. compiler/call_native.cpp tests/qualified_consumer_driver.cpp -o "$RUNNER_TEMP/forge-consumer"
           cd "$RUNNER_TEMP/clif"
           CARGO_TARGET_DIR="$RUNNER_TEMP/clif-target" cargo build --locked --bin orescranelift
+          cd "$RUNNER_TEMP/clif-provider"
+          CARGO_TARGET_DIR="$RUNNER_TEMP/clif-provider-target" cargo build --locked --bin orescranelift
       - name: Both native mixed directions, static and dynamic and error controls
         run: |
           set -euo pipefail
@@ -74,7 +78,7 @@ jobs:
               "$RUNNER_TEMP/forge-provider" pkg "$version" billing value < provider.atto > provider.s
               cc -fPIC -c provider.s -o "$out"
             else
-              "$clif" emit-qualified-provider-object-v1 pkg "$version" billing value 0 < provider.atto > "$out"
+              "$RUNNER_TEMP/clif-provider-target/debug/orescranelift" emit-qualified-provider-object-v1 pkg "$version" billing value 0 < provider.atto > "$out"
             fi
           }
           run_expected() { local rc=0; "$1" || rc=$?; test "$rc" -eq "$2"; }
@@ -122,19 +126,14 @@ jobs:
             cc consumer.o liba.a libb.a -o static_relinked
             run_expected ./static_relinked 43
             mv libb.so libb.good.so
-            failures=('9223372036854775807+1')
-            if test "$other" = forge; then
-              failures+=('1/0')
-            else
-              printf 'namespace billing;\npub fnc value(): int { return 1/0; }\n' > unsupported.atto
-              if "$clif" emit-qualified-provider-object-v1 pkg 2.0.0 billing value 0 < unsupported.atto > unsupported.o; then exit 1; fi
-              test ! -s unsupported.o
-              echo 'CLIF_PROVIDER_DIVISION_UNSUPPORTED_PASS'
-            fi
+            failures=('9223372036854775807+1' '1/0')
             for expr in "${failures[@]}"; do
               provider "$other" 2.0.0 "$expr" failing.o
               cc -shared -Wl,-z,defs,-z,noexecstack,-soname,libb.so bridge.o failing.o -o libb.so
               run_expected ./dynamic_guest 125
+              ar rcsD libb.failure.a bridge.o failing.o
+              cc consumer.o liba.a libb.failure.a -o static_failure
+              run_expected ./static_failure 125
             done
             rm libb.so
             run_expected ./dynamic_guest 127
@@ -143,4 +142,4 @@ jobs:
             sha256sum -c stable
             echo "MIXED_ATTO_NATIVE_PASS consumer=$consumer provider=$other static=42/43 dynamic=42/43 arithmetic_failures=${#failures[@]} no_c_consumer=true"
           done
-          for dir in forge clif parity; do test -z "$(git -C "$RUNNER_TEMP/$dir" status --porcelain)"; done
+          for dir in forge clif clif-provider parity; do test -z "$(git -C "$RUNNER_TEMP/$dir" status --porcelain)"; done
