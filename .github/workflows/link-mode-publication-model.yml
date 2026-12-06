@@ -9,6 +9,7 @@ on:
       - 'formal/provider-abi-separation.smt2'
       - 'formal/qualified-consumer-binding-reference.mjs'
       - 'formal/provider-status-composition.smt2'
+      - 'formal/portable-scalar-outcome.smt2'
       - '.github/workflows/link-mode-publication-model.yml'
   workflow_dispatch:
 permissions:
@@ -70,3 +71,9 @@ jobs:
           z3 formal/provider-status-composition.smt2 | tee "$RUNNER_TEMP/status-composition"
           printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/status-composition"
           echo PROVIDER_STATUS_COMPOSITION_PASS
+      - name: Proposed portable scalar outcome normalization
+        run: |
+          set -euo pipefail
+          z3 formal/portable-scalar-outcome.smt2 | tee "$RUNNER_TEMP/portable-outcome"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/portable-outcome"
+          echo PORTABLE_SCALAR_OUTCOME_MODEL_PASS
