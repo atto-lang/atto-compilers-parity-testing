@@ -1,7 +1,7 @@
 ; Abstract package-instance and dynamic publication contract.
 ; Uninterpreted identifiers stand for canonical exact field values; not a hash-collision proof.
 ; One serialized trusted commit transition; no filesystem/loader refinement.
-(set-logic QF_UFDTLIA)
+(set-logic ALL)
 (declare-datatypes ((Identity 0)) (((instance (name Int) (version Int) (namespace Int) (symbol Int) (abi Int) (target Int) (profile Int) (mode Int)))))
 (declare-const selected Identity)
 (declare-const candidate Identity)
