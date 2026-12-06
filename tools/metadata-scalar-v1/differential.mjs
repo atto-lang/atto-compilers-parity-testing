@@ -40,6 +40,34 @@ for(let i=0;i<24;i++){
   const labels=i%2?'bias='+bias+',scale='+scale:'scale='+scale+',bias='+bias;
   add('generated-'+i,src('configured::('+labels+')('+x+')'),String(scale*x+bias));
 }
+// Independent staged mathematical oracle: never check only final range.
+const lo=-(1n<<63n),hi=(1n<<63n)-1n;
+const fits=n=>lo<=n&&n<=hi;
+const mulAdd=(x,s,b)=>{const product=x*s;return fits(product)&&fits(product+b)?String(product+b):'trap';};
+for(const [i,[x,s,b]] of [
+  [hi,2n,-hi],[lo,-1n,-1n],[hi,1n,0n],[lo,1n,0n],
+  [hi,1n,1n],[lo,1n,-1n],[lo,0n,hi],[hi,0n,lo],
+  [hi/2n,2n,1n],[lo/2n,2n,0n],[hi/2n+1n,2n,-1n],[lo/2n-1n,2n,1n],
+  [-7n,-11n,-35n],[17n,-3n,51n]
+].entries())add('boundary-'+i,src('configured::(bias='+b+',scale='+s+')('+x+')'),mulAdd(x,s,b));
+const defaults=Array.from({length:16},(_,i)=>BigInt(i-8));
+const sum=values=>String(42n+values.reduce((total,v,i)=>total+v*BigInt(i+1),0n));
+const maxBody='@bind('+fields+') fnc f(int x) -> int { return x+('+terms+'); } fnc main() -> int { return ';
+add('all-defaults',maxBody+'f(42); }',sum(defaults));
+for(let i=0;i<16;i++){
+  const values=[...defaults];values[i]=BigInt(100+i);
+  add('single-slot-'+i,maxBody+'f::(m'+i+'='+values[i]+')(42); }',sum(values));
+}
+const values=defaults.map((_,i)=>BigInt(101-3*i));
+for(const [i,order] of [Array.from({length:16},(_,i)=>i),Array.from({length:16},(_,i)=>15-i),[15,0,14,1,13,2,12,3,11,4,10,5,9,6,8,7]].entries())
+  add('all-slots-'+i,maxBody+'f::bind('+order.map(j=>'m'+j+'='+values[j]).join(',')+')(42); }',sum(values));
+add('leading-trivia','/* @not_annotation */\n // ignored comment\n '+src('configured(20)'),'41');
+add('left-association',src('configured::(scale=1,bias=0)(20-5-3)'),'12');
+add('precedence',src('configured::(scale=1,bias=0)(2+3*4)'),'14');
+add('grouping',src('configured::(scale=1,bias=0)((2+3)*4)'),'20');
+add('nested-negation',src('configured::(scale=1,bias=0)(-(-9223372036854775808))'),'trap');
+add('depth-denied',src('a(1)+'+'1+'.repeat(32)+'1','const a = configured::();'),'reject');
+add('extra-annotation','@'+src('configured(20)'),'reject');
 assert.equal(new Set(fixtures.map(f=>f.id)).size,fixtures.length);
 function run(file,args,input){
   const r=spawnSync(file,args,{input,timeout:15000,maxBuffer:1024*1024});
