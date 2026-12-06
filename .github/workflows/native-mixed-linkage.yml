@@ -1,0 +1,142 @@
+name: Actual mixed Forge Cranelift native Atto linkage
+on:
+  pull_request:
+    paths:
+      - 'fixtures/native-mixed-linkage/**'
+      - '.github/workflows/native-mixed-linkage.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'fixtures/native-mixed-linkage/**'
+      - '.github/workflows/native-mixed-linkage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mixed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify exact public source, build actual compilers and ABI controls
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+          FIXTURE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          fetch_public() {
+            local dir="$1" repo="$2" sha="$3"
+            git init "$dir"
+            git -C "$dir" -c credential.helper= fetch --depth=1 "https://github.com/atto-lang/$repo.git" "$sha"
+            git -C "$dir" checkout --detach FETCH_HEAD
+            test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+            git -C "$dir" log -1 --format='SOURCE_HEAD_TREE %H %T'
+            test -z "$(git -C "$dir" status --porcelain)"
+          }
+          fetch_public "$RUNNER_TEMP/forge" atto-source.forge 93bdc087124faa04f76fd54ceff9450dfc854581
+          fetch_public "$RUNNER_TEMP/clif" atto-source.cranelift cf1e9a0a23826670e8dd72e861c19addef850628
+          fetch_public "$RUNNER_TEMP/parity" atto-compilers-parity-testing "$FIXTURE_SHA"
+          cd "$RUNNER_TEMP/parity"
+          test "$(git hash-object fixtures/native-mixed-linkage/mixed_scalar_bridge.c)" = 8f70f1e8d50fe5623d9139cd20b8793c34543396
+          test "$(git hash-object fixtures/native-mixed-linkage/mixed_scalar_bridge_test.c)" = 551bc29022c478da0ff3eb16e9c52750a0476bc9
+          test "$(git hash-object fixtures/native-mixed-linkage/bridge-roundtrip.smt2)" = 0122983d47795d01e53d8ef7699f1baad66d9f84
+          if ! command -v z3 >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y z3; fi
+          z3 fixtures/native-mixed-linkage/bridge-roundtrip.smt2 | tee "$RUNNER_TEMP/bridge-verdicts"
+          printf 'unsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/bridge-verdicts"
+          echo BRIDGE_ROUNDTRIP_MODEL_PASS
+          for cc in gcc clang; do
+            for dir in FORGE_TO_CLIF CLIF_TO_FORGE; do
+              "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -D"$dir" fixtures/native-mixed-linkage/mixed_scalar_bridge_test.c -o "$RUNNER_TEMP/bridge-test"
+              "$RUNNER_TEMP/bridge-test"
+              echo "ABI_CONTROL_PASS $cc $dir cases=6"
+            done
+          done
+          cd "$RUNNER_TEMP/forge"
+          g++ -std=c++20 -O2 -I. compiler/call_native.cpp tests/qualified_provider_driver.cpp -o "$RUNNER_TEMP/forge-provider"
+          g++ -std=c++20 -O2 -I. compiler/call_native.cpp tests/qualified_consumer_driver.cpp -o "$RUNNER_TEMP/forge-consumer"
+          cd "$RUNNER_TEMP/clif"
+          CARGO_TARGET_DIR="$RUNNER_TEMP/clif-target" cargo build --locked --bin orescranelift
+      - name: Both native mixed directions, static and dynamic and error controls
+        run: |
+          set -euo pipefail
+          unset LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT
+          clif="$RUNNER_TEMP/clif-target/debug/orescranelift"
+          bridge="$RUNNER_TEMP/parity/fixtures/native-mixed-linkage/mixed_scalar_bridge.c"
+          bind_a=pkg_a:pkg:1.0.0:billing:value
+          bind_b=pkg_b:pkg:2.0.0:billing:value
+          provider() {
+            local backend="$1" version="$2" expr="$3" out="$4"
+            printf 'namespace billing;\npub fnc value(): int { return %s; }\n' "$expr" > provider.atto
+            if test "$backend" = forge; then
+              "$RUNNER_TEMP/forge-provider" pkg "$version" billing value < provider.atto > provider.s
+              cc -fPIC -c provider.s -o "$out"
+            else
+              "$clif" emit-qualified-provider-object-v1 pkg "$version" billing value 0 < provider.atto > "$out"
+            fi
+          }
+          run_expected() { local rc=0; "$1" || rc=$?; test "$rc" -eq "$2"; }
+          for consumer in clif forge; do
+            mkdir "$RUNNER_TEMP/mixed-$consumer"
+            cd "$RUNNER_TEMP/mixed-$consumer"
+            printf 'pub fnc main(): int { return pkg_a()+pkg_b(); }\n' > consumer.atto
+            if test "$consumer" = clif; then
+              other=forge; direction=FORGE_TO_CLIF; suffix=i64a0; foreign=forge_outcome0
+              "$clif" emit-qualified-consumer-object-v1 "$bind_a" "$bind_b" < consumer.atto > consumer.o
+            else
+              other=clif; direction=CLIF_TO_FORGE; suffix=forge_outcome0; foreign=i64a0
+              "$RUNNER_TEMP/forge-consumer" "$bind_a" "$bind_b" < consumer.atto > consumer.s
+              cc -fPIC -c consumer.s -o consumer.o
+            fi
+            sa="atto_pkg_v1_706b67_312e302e30_62696c6c696e67_76616c7565_$suffix"
+            sb="atto_pkg_v1_706b67_322e302e30_62696c6c696e67_76616c7565_$suffix"
+            sf="atto_pkg_v1_706b67_322e302e30_62696c6c696e67_76616c7565_$foreign"
+            nm -u consumer.o | grep -E " U $sa$"
+            nm -u consumer.o | grep -E " U $sb$"
+            cc -std=c11 -O2 -Wall -Wextra -Werror -fPIC -D"$direction" -c "$bridge" -o bridge.o
+            nm -u bridge.o | grep -E " U $sf$"
+            provider "$consumer" 1.0.0 39 a.o
+            provider "$other" 2.0.0 3 b.o
+            nm -g --defined-only b.o | grep -E " T $sf$"
+            ar rcsD liba.a a.o
+            ar rcsD libb.a bridge.o b.o
+            cc -shared -Wl,-z,defs,-z,noexecstack,-soname,liba.so a.o -o liba.so
+            cc -shared -Wl,-z,defs,-z,noexecstack,-soname,libb.so bridge.o b.o -o libb.so
+            if cc consumer.o a.o b.o -o wrong_abi; then exit 1; fi
+            cc consumer.o liba.a libb.a -o static_guest
+            cc consumer.o -L. -la -lb '-Wl,-rpath,$ORIGIN' -Wl,-z,now -o dynamic_guest
+            run_expected ./static_guest 42
+            run_expected ./dynamic_guest 42
+            if readelf -d static_guest | grep -E 'NEEDED.*lib[ab]\.so'; then exit 1; fi
+            readelf -d dynamic_guest | grep -E 'NEEDED.*liba\.so'
+            readelf -d dynamic_guest | grep -E 'NEEDED.*libb\.so'
+            sha256sum consumer.atto consumer.o bridge.o dynamic_guest static_guest a.o liba.so > stable
+            provider "$other" 2.0.0 4 b.o
+            ar rcsD libb.a bridge.o b.o
+            cc -shared -Wl,-z,defs,-z,noexecstack,-soname,libb.so bridge.o b.o -o libb.next.so
+            mv libb.next.so libb.so
+            run_expected ./dynamic_guest 43
+            run_expected ./static_guest 42
+            cc consumer.o liba.a libb.a -o static_relinked
+            run_expected ./static_relinked 43
+            mv libb.so libb.good.so
+            failures=('9223372036854775807+1')
+            if test "$other" = forge; then
+              failures+=('1/0')
+            else
+              printf 'namespace billing;\npub fnc value(): int { return 1/0; }\n' > unsupported.atto
+              if "$clif" emit-qualified-provider-object-v1 pkg 2.0.0 billing value 0 < unsupported.atto > unsupported.o; then exit 1; fi
+              test ! -s unsupported.o
+              echo 'CLIF_PROVIDER_DIVISION_UNSUPPORTED_PASS'
+            fi
+            for expr in "${failures[@]}"; do
+              provider "$other" 2.0.0 "$expr" failing.o
+              cc -shared -Wl,-z,defs,-z,noexecstack,-soname,libb.so bridge.o failing.o -o libb.so
+              run_expected ./dynamic_guest 125
+            done
+            rm libb.so
+            run_expected ./dynamic_guest 127
+            mv libb.good.so libb.so
+            run_expected ./dynamic_guest 43
+            sha256sum -c stable
+            echo "MIXED_ATTO_NATIVE_PASS consumer=$consumer provider=$other static=42/43 dynamic=42/43 arithmetic_failures=${#failures[@]} no_c_consumer=true"
+          done
+          for dir in forge clif parity; do test -z "$(git -C "$RUNNER_TEMP/$dir" status --porcelain)"; done
