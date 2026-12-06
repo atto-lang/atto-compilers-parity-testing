@@ -49,6 +49,10 @@ jobs:
           z3 fixtures/native-mixed-linkage/checked-division.smt2 | tee "$RUNNER_TEMP/division-verdicts"
           printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/division-verdicts"
           echo CHECKED_DIVISION_MODEL_PASS
+          test "$(git hash-object fixtures/native-mixed-linkage/portable-sysv-frame.smt2)" = 303582cd39167594c6035e3115ee3a6cd6787121
+          z3 fixtures/native-mixed-linkage/portable-sysv-frame.smt2 | tee "$RUNNER_TEMP/frame-verdicts"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/frame-verdicts"
+          echo PORTABLE_SYSV_FRAME_MODEL_PASS
           for cc in gcc clang; do
             for dir in FORGE_TO_CLIF CLIF_TO_FORGE; do
               "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -D"$dir" fixtures/native-mixed-linkage/mixed_scalar_bridge_test.c -o "$RUNNER_TEMP/bridge-test"
