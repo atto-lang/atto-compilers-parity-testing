@@ -11,6 +11,7 @@ on:
       - 'formal/provider-status-composition.smt2'
       - 'formal/portable-scalar-outcome.smt2'
       - 'formal/portable-ordered-status.smt2'
+      - 'formal/portable-call-prefix.smt2'
       - '.github/workflows/link-mode-publication-model.yml'
   workflow_dispatch:
 permissions:
@@ -84,3 +85,10 @@ jobs:
           z3 formal/portable-ordered-status.smt2 | tee "$RUNNER_TEMP/portable-ordered-status"
           printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/portable-ordered-status"
           echo PORTABLE_ORDERED_STATUS_MODEL_PASS
+      - name: Arbitrary-length ordered call prefix and publication
+        run: |
+          set -euo pipefail
+          test "$(git hash-object formal/portable-call-prefix.smt2)" = bf73be0defa76aa519d9be3c2b3dd5b085a6ba27
+          z3 formal/portable-call-prefix.smt2 | tee "$RUNNER_TEMP/call-prefix-verdicts"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/call-prefix-verdicts"
+          echo PORTABLE_CALL_PREFIX_MODEL_PASS
