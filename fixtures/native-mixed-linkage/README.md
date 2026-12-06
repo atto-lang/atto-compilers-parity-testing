@@ -16,3 +16,8 @@ cannot produce success. Forge output carrier is always initialized; on error it
 contains zero value and a nonzero effect. Cranelift's out pointer stays unchanged
 on error. The portable status is an adapter contract, not a universal compiler ABI.
 LLVM direct-return trapping ABI is excluded from these fallible mixed calls.
+
+Actual provider fault coverage differs: Forge admits division and overflow; the
+restricted Cranelift namespace provider currently admits checked addition,
+subtraction and multiplication, not division. Verify its division source denial
+and execute overflow. Both bridges also normalize division status in stub controls.
