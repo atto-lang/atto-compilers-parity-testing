@@ -5,9 +5,6 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-const [rustExe,rustDir,jsDir]=process.argv.slice(2);
-assert(rustExe&&rustDir&&jsDir,'usage: node differential.mjs RUST_EXE RUST_DIR JS_DIR');
-const js=await import(pathToFileURL(resolve(jsDir,'src/callable-metadata-closed-scalar-v1.mjs')).href);
 const schema='@bind(int scale ?= 2,int bias ?= 1) fnc configured(int x) -> int { return scale*x+bias; }';
 const src=(call,bindings='')=>schema+' fnc main() -> int { '+bindings+' return '+call+'; }';
 const fixtures=[];
@@ -69,6 +66,20 @@ add('nested-negation',src('configured::(scale=1,bias=0)(-(-9223372036854775808))
 add('depth-denied',src('a(1)+'+'1+'.repeat(32)+'1','const a = configured::();'),'reject');
 add('extra-annotation','@'+src('configured(20)'),'reject');
 assert.equal(new Set(fixtures.map(f=>f.id)).size,fixtures.length);
+// Source-free export for independent compiler adapters. This is fixture
+// data, never a claim that a guest was compiled or executed.
+if(process.argv.length===3&&process.argv[2]==='--emit-corpus'){
+  for(const {id,source,want} of fixtures){
+    assert.match(id,/^[a-z0-9-]+$/);
+    assert.match(want,/^(?:reject|trap|0|-?[1-9][0-9]*)$/);
+    process.stdout.write(id+'\t'+want+'\t'+Buffer.from(source,'utf8').toString('base64')+'\n');
+  }
+  process.exit(0);
+}
+const [rustExe,rustDir,jsDir]=process.argv.slice(2);
+assert(rustExe&&rustDir&&jsDir,'usage: node differential.mjs RUST_EXE RUST_DIR JS_DIR');
+const js=await import(pathToFileURL(resolve(jsDir,'src/callable-metadata-closed-scalar-v1.mjs')).href);
+
 function run(file,args,input){
   const r=spawnSync(file,args,{input,timeout:15000,maxBuffer:1024*1024});
   if(r.error||r.signal||r.status===null)throw Error('tool failure '+String(r.error??r.signal));
