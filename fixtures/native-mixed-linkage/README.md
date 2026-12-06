@@ -17,7 +17,10 @@ contains zero value and a nonzero effect. Cranelift's out pointer stays unchange
 on error. The portable status is an adapter contract, not a universal compiler ABI.
 LLVM direct-return trapping ABI is excluded from these fallible mixed calls.
 
-Actual provider fault coverage differs: Forge admits division and overflow; the
-restricted Cranelift namespace provider currently admits checked addition,
-subtraction and multiplication, not division. Verify its division source denial
-and execute overflow. Both bridges also normalize division status in stub controls.
+The original Cranelift provider pin rejected division. The extended lane uses
+the exact #726 provider compiler pin, separately from the #719 consumer
+compiler pin, to execute checked division and overflow in both directions,
+in static and dynamic executables. This deliberately tests compatible
+provider changes across compiler revisions, not a single integrated compiler
+revision. The two original compiler pins and the new provider pin are
+independently verified. Status normalization remains explicit.
