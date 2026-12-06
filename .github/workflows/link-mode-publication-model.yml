@@ -5,6 +5,7 @@ on:
       - 'tests/link-mode-publication-model.test.mjs'
       - 'formal/link-generation-lease.smt2'
       - 'formal/package-instance-publication.smt2'
+      - 'formal/qualified-provider-symbol-reference.mjs'
       - '.github/workflows/link-mode-publication-model.yml'
   workflow_dispatch:
 permissions:
@@ -44,3 +45,8 @@ jobs:
           z3 formal/package-instance-publication.smt2 | tee "$RUNNER_TEMP/package-verdicts"
           printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/package-verdicts"
           echo 'PACKAGE_INSTANCE_PUBLICATION_PASS scope=ABSTRACT_MODEL'
+      - name: Qualified symbol roundtrip and mutation controls
+        run: |
+          set -euo pipefail
+          node formal/qualified-provider-symbol-reference.mjs | tee "$RUNNER_TEMP/qualified-symbol.json"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(r.roundtrips!==7560||r.distinct!==7560||r.malformedRejected!==5||!r.framingWitness||JSON.stringify(r.omissions)!=="[6300,6480,6300,6300,6048]")process.exit(1)' "$RUNNER_TEMP/qualified-symbol.json"
