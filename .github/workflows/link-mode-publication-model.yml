@@ -10,6 +10,7 @@ on:
       - 'formal/qualified-consumer-binding-reference.mjs'
       - 'formal/provider-status-composition.smt2'
       - 'formal/portable-scalar-outcome.smt2'
+      - 'formal/portable-ordered-status.smt2'
       - '.github/workflows/link-mode-publication-model.yml'
   workflow_dispatch:
 permissions:
@@ -77,3 +78,9 @@ jobs:
           z3 formal/portable-scalar-outcome.smt2 | tee "$RUNNER_TEMP/portable-outcome"
           printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/portable-outcome"
           echo PORTABLE_SCALAR_OUTCOME_MODEL_PASS
+      - name: Ordered portable status composition
+        run: |
+          set -euo pipefail
+          z3 formal/portable-ordered-status.smt2 | tee "$RUNNER_TEMP/portable-ordered-status"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/portable-ordered-status"
+          echo PORTABLE_ORDERED_STATUS_MODEL_PASS
