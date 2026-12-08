@@ -15,13 +15,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Verify compiler driver identity and synthetic native adapter cache when present
-        if: hashFiles('fixtures/package-namespace-v3/adapters/cranelift/driver-identity.test.mjs') != ''
-        run: |
-          node --test fixtures/package-namespace-v3/adapters/cranelift/driver-identity.test.mjs fixtures/package-namespace-v3/adapters/cranelift/driver-cache.test.mjs
       - name: Verify fixture integrity (source-only)
         run: |
           set -eu

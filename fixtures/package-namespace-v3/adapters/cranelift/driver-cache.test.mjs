@@ -11,7 +11,7 @@ const sha=s=>createHash('sha256').update(s).digest('hex');
 const header='schema_version = "2"\n[project]\nroot = "."\n';
 const pm=header+'[packages.checkout]\nfiles = ["src/unit0.ores"]\n';
 const source='namespace billing;\npub fnc function0(): int { return 0; }\n';
-const cm=header+'[packages.client]\nfiles = ["src/main.ores"]\n[namespace_dependencies.provider]\nmanifest = "../checkout/.ores.pkg.toml"\npackage = "checkout"\nmanifest_sha256 = "'+sha(pm)+'"\nsources_sha256 = "'+sha('src/unit0.ores\n'+sha(source)+'\n')+'"\n';
+const cm=header+'[packages.client]\nfiles = ["src/main.ores"]\n[namespace_dependencies.checkout]\nmanifest = "../checkout/.ores.pkg.toml"\npackage = "checkout"\nmanifest_sha256 = "'+sha(pm)+'"\nsources_sha256 = "'+sha('src/unit0.ores\n'+sha(source)+'\n')+'"\n';
 const args={consumer:'namespace client;\nimport namespace billing as provider from "checkout";\npub fnc main(): void {\n  stdio.println(provider.function0());\n  return;\n}\n',consumerManifest:cm,providerManifest:pm,sources:new Map([['src/unit0.ores',source]])};
 const driver=n=>[
  '#!/bin/sh','set -eu','cat >/dev/null','f=$(mktemp)',"trap 'rm -f \"$f\"' EXIT",
