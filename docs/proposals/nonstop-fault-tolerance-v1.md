@@ -77,3 +77,13 @@ The bounded two-writer grow-only component reference in [durable #16](https://gi
 #### DS20–DS22 executable host witness
 
 [Durable state #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16) now includes `tests/persistent_crdt_sqlite_v1.cpp` (blob `d216b5ec184d7b7cd83ce820563c0a8e3731f970`), exact-file GCC 14.2 and Clang 17 ASan/UBSan passes against SQLite 3.46.1. Two real forked process exits exercise before/after commit, durable retry and restart. Two separate databases exercise stale/duplicate snapshot delivery and convergence, with explicit invalid identity/configuration/writer/bounds negatives. This is the host reference for guest DS20–DS22, not a source-language implementation. Each backend must execute its own compiled guest through the provider, capture actual process/transport identities and verify persisted component and receipt results; all 27 cells remain NOT_EXECUTED. Network partition and backup rollback protection are not established by this witness.
+
+### DS23–DS25: persistent receipt integrity and concurrent retry
+
+| ID | Scenario | Required outcome |
+| --- | --- | --- |
+| DS23 | Corrupt a historical post-operation pair while preserving aggregate delta counts | Reopen refuses the receipt chain; no forged duplicate response |
+| DS24 | Four callers share two local connections and contend on 16 stable IDs | Exactly 16 durable operations, identical per-ID receipts, correct terminal pair after reopen |
+| DS25 | Duplicate receipt rank, invalid stored key/class or mismatched terminal pair | Fail closed before admitting the writer, with explicit diagnostic |
+
+[Durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16) now has a reusable bounded host reference and an exact-file GCC/Clang witness, 12/12 final-fixture runs, including 64 concurrent calls and 16 reopen retries per run. The separate bounded model checks 127 valid histories, 25,998 single-pair corruptions and other structural negatives; coherent rewrites can remain valid, so authentication/rollback protection is not established. All 27 new compiled guest cells remain NOT_EXECUTED until actual provider/guest receipts are available.
