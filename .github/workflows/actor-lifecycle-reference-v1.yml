@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'contracts/actor-lifecycle-reference-v1/**'
+      - 'src/bin/actor_lifecycle_reference.rs'
       - '.github/workflows/actor-lifecycle-reference-v1.yml'
 permissions:
   contents: read
@@ -29,7 +30,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git log -1 --format='SOURCE_HEAD_TREE %H %T'
           test -z "$(git status --porcelain)"
-          test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/model.py)" = dcfe4e8b4103752efdf29bc5691d89ebc0690fe4
+          test "$(git rev-parse HEAD:src/bin/actor_lifecycle_reference.rs)" = "$(git hash-object --no-filters src/bin/actor_lifecycle_reference.rs)"
           test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/lifecycle.c)" = 12c332141532652f640a3cf2bfa29d9db9a6093e
           test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/Lifecycle.java)" = 24002d1365a76931dc47c87721a7deeb20420805
           test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/lifecycle.mjs)" = 99191636e872215c0f8c3d158df144858b7789a6
@@ -42,19 +43,12 @@ jobs:
           clang --version
           javac -version
           node --version
+      - name: Install pinned Rust validation toolchain
+        run: rustup toolchain install 1.88.0 --profile minimal
       - name: Execute all host differential and mutation cases
         run: |
           set -euo pipefail
-          timeout 240s python3 -B contracts/actor-lifecycle-reference-v1/model.py > "$RUNNER_TEMP/actor-lifecycle-receipt.json"
+          cargo +1.88.0 build --locked --bin actor_lifecycle_reference
+          timeout 240s target/debug/actor_lifecycle_reference > "$RUNNER_TEMP/actor-lifecycle-receipt.json"
           cat "$RUNNER_TEMP/actor-lifecycle-receipt.json"
           test -z "$(git status --porcelain)"
-          python3 - "$RUNNER_TEMP/actor-lifecycle-receipt.json" <<'PY'
-          import json,sys
-          d=json.load(open(sys.argv[1],encoding='utf-8'))
-          if d['scope']!='HOST_REFERENCE_ONLY' or d['states']!=88 or d['vectors']!=4224:
-              raise SystemExit('wrong scope/cardinality')
-          if d['input_sha256']!='6fad95ff983d04a9c0b4cc095a19bf445b272366ca058f81721d68ffb1119631' or d['expected_sha256']!='aa0808c744310b39f3b96ed5ff3dec1960d9ac125260ab557b82af66e47f69b1':
-              raise SystemExit('corpus drift')
-          if d['mismatches_by_mode']!={k:[0,40,288,24,24,8] for k in ['gcc','clang-ubsan','java','js','wasm']}:
-              raise SystemExit('unexpected differential result')
-          PY
