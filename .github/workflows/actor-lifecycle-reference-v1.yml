@@ -1,0 +1,57 @@
+name: Actor lifecycle finite differential (HOST_REFERENCE_ONLY)
+on:
+  pull_request:
+    paths:
+      - 'contracts/actor-lifecycle-reference-v1/**'
+      - 'src/bin/actor_lifecycle_reference.rs'
+      - '.github/workflows/actor-lifecycle-reference-v1.yml'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Verify source-local revision and exact input blobs
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_ID: ${{ github.event.pull_request.head.repo.id }}
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          test "$HEAD_ID" = "$REPO_ID"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          test -z "$(git status --porcelain)"
+          test "$(git hash-object --no-filters src/bin/actor_lifecycle_reference.rs)" = cca40d1c222ba651b00b885d5d682f8f51b949b4
+          test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/lifecycle.c)" = 12c332141532652f640a3cf2bfa29d9db9a6093e
+          test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/Lifecycle.java)" = 24002d1365a76931dc47c87721a7deeb20420805
+          test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/lifecycle.mjs)" = 99191636e872215c0f8c3d158df144858b7789a6
+      - name: Install native and Wasm compiler prerequisites
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang lld gcc libclang-rt-dev
+          gcc --version
+          clang --version
+          javac -version
+          node --version
+      - name: Install pinned Rust validation toolchain
+        run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Execute all host differential and mutation cases
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/actor-lifecycle-reference-target"
+          cargo +1.88.0 test --locked --bin actor_lifecycle_reference
+          cargo +1.88.0 build --locked --bin actor_lifecycle_reference
+          timeout 240s "$CARGO_TARGET_DIR/debug/actor_lifecycle_reference" > "$RUNNER_TEMP/actor-lifecycle-receipt.json"
+          cat "$RUNNER_TEMP/actor-lifecycle-receipt.json"
+          git status --porcelain --untracked-files=all
+          test -z "$(git status --porcelain --untracked-files=all)"
