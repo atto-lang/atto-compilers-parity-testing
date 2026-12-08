@@ -30,7 +30,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git log -1 --format='SOURCE_HEAD_TREE %H %T'
           test -z "$(git status --porcelain)"
-          test "$(git rev-parse HEAD:src/bin/actor_lifecycle_reference.rs)" = "$(git hash-object --no-filters src/bin/actor_lifecycle_reference.rs)"
+          test "$(git hash-object --no-filters src/bin/actor_lifecycle_reference.rs)" = cca40d1c222ba651b00b885d5d682f8f51b949b4
           test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/lifecycle.c)" = 12c332141532652f640a3cf2bfa29d9db9a6093e
           test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/Lifecycle.java)" = 24002d1365a76931dc47c87721a7deeb20420805
           test "$(git hash-object --no-filters contracts/actor-lifecycle-reference-v1/lifecycle.mjs)" = 99191636e872215c0f8c3d158df144858b7789a6

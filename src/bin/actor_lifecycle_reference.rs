@@ -103,3 +103,21 @@ fn main() {
     }
     println!("{}",serde_json::json!({"scope":"HOST_REFERENCE_ONLY","states":88,"vectors":4224,"input_sha256":digest(&data),"expected_sha256":digest(expected.as_bytes()),"wasm_sha256":digest(&fs::read(wasm).unwrap()),"mismatches_by_mode":results}));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn exact_corpus_and_output_identity() {
+        let (input, expected) = corpus();
+        assert_eq!(input.iter().filter(|&&b| b == b'\n').count(), 4224);
+        assert_eq!(expected.iter().filter(|&&b| b == b'\n').count(), 4224);
+    }
+    #[test]
+    fn retired_pin_settles_without_publication_and_stale_ticket_is_inert() {
+        let (r, state) = step([1,1,1,1],5,1,0);
+        assert_eq!((r,state),(1,[1,1,1,0]));
+        assert_eq!(step(state,0,0,1),(0,state));
+        assert_eq!(step(state,3,1,0),(1,[2,1,1,0]));
+    }
+}
