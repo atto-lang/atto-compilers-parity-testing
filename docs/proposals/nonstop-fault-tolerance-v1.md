@@ -63,3 +63,13 @@ Use the independent bounded PN-counter oracle in durable #16 as an abstract refe
 | DS19 | Stored outbox event bytes match but its operation ID differs from the durable command receipt | Fail closed; never return a successful duplicate receipt |
 
 Use [durable #9](https://github.com/atto-lang/atto-durable-objects.atto/pull/9) as the same-host SQLite candidate and [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16) as the abstract clock-admission reference. The host-supplied clock is trusted; the persisted watermark is deliberately committed even on business rejection. It is not a network clock synchronization or consensus mechanism. For each backend capture exact source, provider and binary identity, process/restart and observation ordering, final persisted state and explicit error classification. All new guest cells are NOT_EXECUTED until real execution is captured.
+
+### DS20–DS22: durable mergeable components and retry identity
+
+| ID | Fault schedule | Required observation |
+| --- | --- | --- |
+| DS20 | Crash after durable local component increment but before response; retry same stable writer-scoped operation ID | Original receipt; increment applied exactly once |
+| DS21 | Crash before durable increment; retry, followed by duplicate and stale replica snapshots | At most one increment per ID; component high-water never decreases |
+| DS22 | Restart both writers, heal partition and deliver final authenticated component snapshots in either order | Same component vector at both replicas; no acknowledged operation lost |
+
+The bounded two-writer grow-only component reference in [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16) is an abstract oracle, not a durable CRDT provider. A real test must prove atomic persistence of the writer component and immutable receipt, stable identity across reboot, rejection of changed payloads and exact backend/provider execution. Do not claim full PN-counter persistence, membership migration or network execution based on this submodel. All nine backend cells for each scenario are NOT_EXECUTED until real guest receipts exist.
