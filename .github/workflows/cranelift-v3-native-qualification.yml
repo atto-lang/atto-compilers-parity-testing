@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'fixtures/package-namespace-v3/**'
+      - 'src/bin/cranelift_link_modes.rs'
+      - '.github/workflows/contract-conformance.yml'
       - '.github/workflows/cranelift-v3-native-qualification.yml'
   workflow_dispatch:
 permissions:
@@ -61,3 +63,4 @@ jobs:
           export ATTO_CRANELIFT_DRIVER="$RUNNER_TEMP/atto-cranelift-v3/target/release/orescranelift"
           export ATTO_V3_FIXTURE="$GITHUB_WORKSPACE/fixtures/package-namespace-v3"
           node --test fixtures/package-namespace-v3/adapters/cranelift/native-session.test.mjs
+          git diff --exit-code HEAD --
