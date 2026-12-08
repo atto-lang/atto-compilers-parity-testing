@@ -1,0 +1,37 @@
+# Distributed actor conformance matrix
+
+Status: proposed; not implemented or qualified.
+
+## Scope
+
+Define backend-neutral JSON fixtures for identity, epochs, checkpoint format, journal replay, mailbox bounds, cancellation and recovery. Compare observable traces with normalized nondeterminism. Cover Java, Rust, LLVM, Forge, .NET, Cranelift, Wasm, JS and Wasmtime where supported; unsupported is explicit, never pass. Keep AOT and JIT evidence separate.
+
+## Acceptance criteria
+
+Require exact-head executed positive and negative tests; zero-step/no-runner is NOT_EXECUTED. Include stale epoch, duplicate message, partition and corrupted checkpoint controls.
+
+## Integration
+
+Coordinate with atto-spec, atto-common-source, atto-durable-objects.atto, atto-db, atto-deploy-stack.rs, atto-formal-verification and atto-compilers-parity-testing. Preserve bounded memory, cancellation cleanup and zero-GC-capable AOT where applicable. No production guarantee until implementation and exact-head qualification.
+
+
+## Distributed state fixture obligations (DS01–DS12)
+
+Extend the existing same-source harness in [#41](https://github.com/atto-lang/atto-compilers-parity-testing/pull/41); do not create a competing source fixture format. The [durable-state #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16) bounded migration model provides an independent abstract oracle, not a compiler receipt.
+
+| ID | Injected condition | Required observation |
+| --- | --- | --- |
+| DS01 | One durable acknowledgment of three voters | No successful commit; no state or outbox change |
+| DS02 | Two acknowledgments from the same voter | Reject duplicate voter |
+| DS03 | Certificate for different scope, command, epoch, or payload | Reject before publication |
+| DS04 | Old owner still alive after transfer | Reject stale epoch at storage boundary |
+| DS05 | Retry same command and same payload after reply loss | Original durable result; no second effect |
+| DS06 | Retry same command with different payload | Conflict; unchanged state |
+| DS07 | Snapshot from another actor incarnation | Reject; unchanged ownership |
+| DS08 | Destination snapshot behind committed index | Reject migration; no epoch advance |
+| DS09 | Snapshot image corrupt or truncated | Reject before allocation/publication |
+| DS10 | Valid destination snapshot and committed migration | Strictly higher epoch; identical state and receipt/outbox history |
+| DS11 | Crash after local append but before quorum | No acknowledgment; recover committed prefix only |
+| DS12 | Crash after quorum but before reply | Reconcile command receipt; no duplicate mutation |
+
+For every case report actual guest source/tree, backend binary digest, runtime/provider version, process count, fault schedule, expected versus actual trace, execution mode (native AOT, VM/JIT, interpreter), and exact source head. Start with Rust and Java as implementation candidates; this ordering is not an implementation claim. Require explicit NOT_IMPLEMENTED, NOT_EXECUTED or FAIL until a real multi-process guest/provider run passes. The fixed three-member abstract oracle assumes trusted durable quorum and atomic publication; it cannot prove crash recovery, network transport, Raft or linearizability of the implementation. No backend may claim a pass from oracle results alone.

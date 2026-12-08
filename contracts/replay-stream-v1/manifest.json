@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "scope": "REFERENCE_ONLY_NOT_GUEST_CERTIFICATION",
+  "source": {
+    "repo": "atto-lang/atto-source.wasm",
+    "commit": "0d36571c3b7651e162fc73f00eb895cc8964842d",
+    "tree": "ed5c4f6f2e8b6dce954baaf7af12a33ca60f245b"
+  },
+  "receipt_count": 80,
+  "terminal": "REPLAY-CONTRACT-DONE",
+  "logical_capacity_max": 2097152,
+  "chunk_max": 65536,
+  "files": [
+    {
+      "name": "ReplayAckOrder.smt2",
+      "git_blob_sha1": "65e65999bb4509a694942c3fa8371f02d0caec2f",
+      "expected": {
+        "unsat": 5,
+        "sat": 2
+      }
+    },
+    {
+      "name": "ReplayWindowTransitions.smt2",
+      "git_blob_sha1": "946b4ef3c6d2410c47010c6318a09c68df4544b0",
+      "expected": {
+        "unsat": 9,
+        "sat": 4
+      }
+    },
+    {
+      "name": "ReplayIndexDomain.smt2",
+      "git_blob_sha1": "5f631876462079c46e44f85ff243d93bfbc3490f",
+      "expected": {
+        "unsat": 4,
+        "sat": 2
+      }
+    },
+    {
+      "name": "ReplayStorageExtent.smt2",
+      "git_blob_sha1": "cb540c991613ee2790c1f4cf2511f1e793206c59",
+      "expected": {
+        "unsat": 5,
+        "sat": 3
+      }
+    },
+    {
+      "name": "ReplayAppendTransaction.smt2",
+      "git_blob_sha1": "d6fd4410704d07abcfe2a5d903f895f7368e3668",
+      "expected": {
+        "unsat": 6,
+        "sat": 4
+      }
+    },
+    {
+      "name": "ReplayBoundedCommit.smt2",
+      "git_blob_sha1": "ee7d27d5e10bc6aa9e61c4eb68fd5c451d90ebaa",
+      "expected": {
+        "unsat": 7,
+        "sat": 5
+      }
+    },
+    {
+      "name": "expected-receipts.txt",
+      "git_blob_sha1": "38764f123ff2f3e651c63278391a6279909aea20"
+    },
+    {
+      "name": "native-replay-stream-contract.atto",
+      "git_blob_sha1": "c38dde38a38d061f31b1455568e9162d5703022b"
+    },
+    {
+      "name": "replay_stream.atto",
+      "git_blob_sha1": "d223d1ac27c0684214173a8d87429f5aae5484ec"
+    }
+  ]
+}
