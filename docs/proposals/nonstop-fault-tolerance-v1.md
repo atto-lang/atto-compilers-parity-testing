@@ -113,3 +113,14 @@ All 153 additional guest cells are NOT_EXECUTED. The 42 × 9 = 378 registered co
 | DS45 | Reject new-generation permit signed with retired slot key; admit current quorum; verify persisted recovery-key history |
 
 Native witness [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16), commit b8e63d31f585ecdf07be46981ed4ce4ebe96fde1, header blob a7cfefb2920e88c27093e7f1ef64d9b6f744cd5b and fixture 84626a142a36af46ebf73b3e824b76553f2d4c22: 12/12 local GCC/Clang optimized and ASan/UBSan runs. Bounded generation model: 36,936 admissions, 24 stale-surviving-quorum mutant witnesses. The 27 additional guest cells remain NOT_EXECUTED. 45 scenarios × 9 backends = 405 registered obligations, not executed compiler parity.
+
+
+### DS46–DS48: durable administrative reconciliation
+
+| ID | Required executed guest/provider behavior |
+| --- | --- |
+| DS46 | Authority transition and administrative receipt commit atomically; a crash before commit leaves no successful receipt, and after commit preserves the original result |
+| DS47 | Historical receipt remains immutable across later writer, supervisor and recovery generation changes; lookup confers no mutation authority and stale request remains fenced |
+| DS48 | Altered signed request cannot identify the original receipt; wrong scope and anchor instance and impossible future metadata are rejected |
+
+Native witness: [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16), implementation commit a989c1797e6adf8d130aceae7875a4698a73f79c; 12/12 local GCC/Clang optimized and ASan/UBSan executions. The bounded model checks 305,880 admissions, 66,760 historical lookups and 66,760 replay cases. Takeover receipt process-exit coverage is still outstanding. All 27 new guest cells are NOT_EXECUTED; 48 scenarios × 9 backends = 432 registered obligations, not executed compiler parity. Query access is a trusted local administrative boundary, not production transport authentication.
