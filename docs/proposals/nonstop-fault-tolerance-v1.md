@@ -146,3 +146,17 @@ Native witness: [durable #16](https://github.com/atto-lang/atto-durable-objects.
 | DS54 | Reject forged or stale-head rotation, prior-key reuse, consecutive empty generations and corrupted history; takeover using full key ring preserves state |
 
 Native witness: [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16), commit 71213af4aea49775abab70c7f43e61c5eeb52232; four local/remote file Git identities matched. 12/12 native GCC/Clang optimized and ASan/UBSan executions; symbolic key-schedule model 103,770 checks across 1,153 states. All 27 added guest cells remain NOT_EXECUTED; 54 scenarios × 9 backends = 486 registered obligations, not executed parity. Historical secrets remain required; secure destruction, external key custody and actual remote anchor are not provided.
+
+
+### DS55–DS60: key-cutover races and emergency freeze
+
+| ID | Required guest/provider behavior |
+| --- | --- |
+| DS55 | Concurrent write versus key cutover serializes: write-first invalidates signed head; rotation-first fences old ring |
+| DS56 | Pending authenticated suffix prevents planned rotation until fully recovered and freshly authorized |
+| DS57 | Independently generated old-key MAC at a new-generation rank, malformed schedule and oversized ring are rejected |
+| DS58 | Two distinct current recovery signatures authorize a durable anchor-only freeze; duplicate/forged/stale recovery signatures rejected |
+| DS59 | Crash before/after freeze commit exposes either no freeze or an immutable exact-request receipt and unchanged anchor rank/MAC |
+| DS60 | After freeze, live/replacement writers and takeover cannot promote a pending suffix; emergency authority replacement cannot thaw |
+
+DS55–57 native witness: durable #16 commit 987fc62f560ebb4363d7a3682618ba244a1527e1, five exact local Git blobs, prior 13 native runs including TSan and 208 cutover races. DS58–60 native witness: [durable #19](https://github.com/atto-lang/atto-durable-objects.atto/pull/19), commit 69e04ad3d03ea0bb23a6121a137c884686c223bb, four exact local Git blobs, final 12/12 native executions plus strict smoke; model 78 states and 196 edges, 3 counterexamples. Freeze is irreversible containment, not repair, key retirement or production recovery. All 54 additional guest cells remain NOT_EXECUTED; 60 scenarios × 9 backends = 540 registered obligations.
