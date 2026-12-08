@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {driverIdentity,sameDriver} from './driver-identity.mjs';
 function run(command,args,input){
  const p=spawnSync(command,args,{input,encoding:null,maxBuffer:8*1024*1024,timeout:30000});
  if(p.error||p.status!==0)throw Error('native compiler/link: '+String(p.error??p.stderr));
@@ -15,9 +16,9 @@ function scratch(fn){
  const d=mkdtempSync(join(tmpdir(),'cranelift-v3-'));
  try{return fn(d)}finally{rmSync(d,{recursive:true,force:true})}
 }
-function compile(source,ns,symbol,arity,prefix='provider_'){
+function compile(driver,source,ns,symbol,arity,prefix='provider_'){
  return scratch(d=>{
-  const object=run(process.env.ATTO_CRANELIFT_DRIVER,['emit-namespace-provider-object',ns,symbol,String(arity)],source);
+  const object=run(driver.path,['emit-namespace-provider-object',ns,symbol,String(arity)],source);
   const raw=join(d,'raw.o'),out=join(d,'provider.o');
   writeFileSync(raw,object);
   run('objcopy',['--redefine-sym','oreslang_scalar_entry='+prefix+symbol,raw,out]);
@@ -116,9 +117,10 @@ export class CraneliftV3Adapter {
     }
     const inventory=[...snapshot].map(([p,s])=>p+'\n'+sha(s)+'\n').join('');
     if(sha(inventory)!==dep.sourcesPin)deny('source pin mismatch');
+    const driver=driverIdentity(process.env.ATTO_CRANELIFT_DRIVER);
     // Manifest identity excludes source body pin so a repinned body edit
     // retains domain. Include consumer identity and namespace selection.
-    const domain=sha(JSON.stringify([dep.consumer,dep.alias,dep.manifestPin,selector.namespace]));
+    const domain=sha(JSON.stringify([dep.consumer,dep.alias,dep.manifestPin,selector.namespace,driver.path,driver.digest]));
     const prior=domain===this.#domain?this.#prior:new Map(),next=new Map(),exports=new Map();
     let classified=0,classificationReused=0,compiled=0,artifactReused=0;
     for(const [p,source] of snapshot){
@@ -129,7 +131,7 @@ export class CraneliftV3Adapter {
         if(exports.has(entry.info.symbol))deny('duplicate selected symbol');
         // Actual Atto scalar compiler, not a host evaluator. Stage output
         // before updating any memo; failed validation cannot publish it.
-        if(entry.code===null){entry={...entry,code:compile(source,entry.info.namespace,entry.info.symbol,entry.info.arity)};compiled++;}
+        if(entry.code===null){entry={...entry,code:compile(driver,source,entry.info.namespace,entry.info.symbol,entry.info.arity)};compiled++;}
         else artifactReused++;
         exports.set(entry.info.symbol,entry);
       }
@@ -145,7 +147,7 @@ export class CraneliftV3Adapter {
         let entry=domain===this.#domain?this.#args.get(name):null;
         if(entry?.expr===expr)argumentReused++;
         else{
-          entry={expr,code:compile('namespace '+selector.namespace+';\npub fnc '+name+'(): int { return '+expr+'; }\n',selector.namespace,name,0,'argument_')};
+          entry={expr,code:compile(driver,'namespace '+selector.namespace+';\npub fnc '+name+'(): int { return '+expr+'; }\n',selector.namespace,name,0,'argument_')};
           argumentCompiled++;
         }
         nextArgs.set(name,entry);return name;
@@ -156,7 +158,10 @@ export class CraneliftV3Adapter {
     const hit=domain===this.#domain&&key===this.#linkKey;
     const code=hit?this.#linked:link(calls,exports,nextArgs);
     const relinked=hit?0:1;
+    // Recheck before publishing even on a warm hit. The trusted toolchain
+    // must stay immutable; this catches persistent replacement, not a hostile ABA.
+    if(!sameDriver(driver,driverIdentity(process.env.ATTO_CRANELIFT_DRIVER)))throw Error('E_DRIVER_IDENTITY: driver changed during build');
     this.#domain=domain;this.#prior=next;this.#linked=code;this.#linkKey=key;this.#args=nextArgs;
-    return {code,classified,classificationReused,compiled,artifactReused,relinked,domain,argumentCompiled,argumentReused};
+    return {code,classified,classificationReused,compiled,artifactReused,relinked,domain,argumentCompiled,argumentReused,driverSha256:driver.digest};
   }
 }
