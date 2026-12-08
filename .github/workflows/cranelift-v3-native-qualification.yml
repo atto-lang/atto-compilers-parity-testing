@@ -1,0 +1,63 @@
+name: Native Cranelift V3 guest qualification
+on:
+  pull_request:
+    paths:
+      - 'fixtures/package-namespace-v3/**'
+      - '.github/workflows/cranelift-v3-native-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BACKEND_HEAD: b2a5afe3b68fa758f1eecec1ed1c934027a29cdf
+      BACKEND_TREE: 6248ad229af447c6cc6987182cc50f85a62c79d8
+      BACKEND_TOOLCHAIN: '1.99.1'
+      GIT_TERMINAL_PROMPT: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact parity head and tree
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD^{tree}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Fetch pinned PUBLIC compiler revision without credentials
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/atto-cranelift-v3"
+          mkdir "$root"
+          git -C "$root" init
+          git -C "$root" -c credential.helper= -c http.extraHeader= fetch --depth=1 https://github.com/atto-lang/atto-source.cranelift.git "$BACKEND_HEAD"
+          git -C "$root" checkout --detach FETCH_HEAD
+          test "$(git -C "$root" rev-parse HEAD)" = "$BACKEND_HEAD"
+          test "$(git -C "$root" rev-parse HEAD^{tree})" = "$BACKEND_TREE"
+          test "$(git -C "$root" hash-object Cargo.lock)" = 82d39ea9ceb801c32fa7b8f46d6f4b28b3b86548
+          test -z "$(git -C "$root" status --porcelain)"
+      - name: Build actual native compiler and run provider tests
+        working-directory: ${{ runner.temp }}/atto-cranelift-v3
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$BACKEND_TOOLCHAIN" --profile minimal
+          cargo +"$BACKEND_TOOLCHAIN" test --locked --bin orescranelift namespace_provider::tests -- --nocapture
+          cargo +"$BACKEND_TOOLCHAIN" build --locked --release --bin orescranelift
+          test -x target/release/orescranelift
+          sha256sum target/release/orescranelift
+          test "$(git rev-parse HEAD^{tree})" = "$BACKEND_TREE"
+          git diff --exit-code HEAD --
+      - name: Execute actual Cranelift provider objects in native guests
+        run: |
+          set -euo pipefail
+          export ATTO_CRANELIFT_DRIVER="$RUNNER_TEMP/atto-cranelift-v3/target/release/orescranelift"
+          export ATTO_V3_FIXTURE="$GITHUB_WORKSPACE/fixtures/package-namespace-v3"
+          node --test fixtures/package-namespace-v3/adapters/cranelift/native-session.test.mjs
