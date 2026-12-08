@@ -51,3 +51,17 @@ Integrate these cases into the existing same-source harness (#41), using the ind
 Each test must capture authenticated voter identity, configured membership, term, candidate, durable persistence boundary, response delivery and restart events. Do not mistake a process restart with the same in-memory object for durable recovery. VOTE05 uses an intentionally broken test provider only; the production provider must not expose a bypass.
 
 Apply the five obligations to Rust, Java, LLVM, Cranelift, Forge, .NET, Wasm, JS and Wasmtime (45 planned combinations). All are NOT_EXECUTED until real provider-backed execution with exact source and binary receipts. If the backend cannot host the required provider, report NOT_IMPLEMENTED or UNSUPPORTED explicitly. The abstract one-term, three-voter model is not a multi-term Raft or disk/network proof.
+
+## Multi-term log safety obligations (LOG01–LOG05)
+
+Companion independent finite reference: [atto-formal-verification #14](https://github.com/atto-lang/atto-formal-verification/pull/14). Its executed bounded model covers three voters, five terms and two entries per log, and detects all three defective guard variants. Provider tests must exercise independent replica processes and record durable logs rather than infer production behavior from the model.
+
+| ID | Injected condition | Required observation |
+| --- | --- | --- |
+| LOG01 | Candidate log behind a majority's last-log term/index | No election certificate for that candidate |
+| LOG02 | Append with matching index but wrong previous term | Reject without altering follower log |
+| LOG03 | New leader reconciles conflicting uncommitted suffix | Preserve committed prefix; truncate only conflicting uncommitted suffix |
+| LOG04 | Old-term entry reaches a majority after leadership changes | Do not advance commit solely from that replication count; require the current-term commit rule |
+| LOG05 | Deliberately broken test provider removes freshness, previous-term, or current-term guard | Detect each corresponding safety violation; never expose the defect switch in production |
+
+Apply all five obligations across the nine compiler targets as provider-backed qualification cases (45 additional planned cells, 90 combined with VOTE01–VOTE05). Capture term, configuration, leader, log indexes, entry identity, durable append events, commit indexes and fault schedule. Status remains NOT_EXECUTED until real guest/provider receipts exist. The abstract oracle assumes serialized elections, unique leader per term and immediate replication; it is not a network, disk, dynamic-membership or unbounded Raft proof.
