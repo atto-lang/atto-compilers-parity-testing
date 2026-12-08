@@ -39,3 +39,17 @@ For every case report actual guest source/tree, backend binary digest, runtime/p
 ### DS11–DS12 history-checker integration
 
 The independent bounded history checker in [durable-state #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16) accepts histories with invocation order, response order (optional for lost replies), operation identity, payload and result. Real guest/provider traces must preserve these fields and distinguish pending/unknown from explicit rejection; do not synthesize a successful reply on timeout. A completed write preceding a read invocation must be visible to a linearizable read. Duplicate identical operations return the original receipt; a changed payload under the same ID must conflict. For each backend, record process IDs, crash location and durable state after reopening. Bounded oracle coverage is not a substitute for actual guest history checking. First integrate the same-host process-pair candidate in durable #9 and the stacked workflow replay #11, then extend the actual source graph runner #41. No Tier-1 backend is qualified by this documentation update.
+
+
+### DS13–DS16: fixed-membership mergeable state
+
+For an explicitly selected eventual-consistency profile, qualify a PN-counter with one authenticated writer per replica component, persistent monotonic component counters, and componentwise-max merge. Do not treat the counter as a linearizable balance, quota, lease, or consensus authority. Keep membership/configuration epoch separate from actor-owner fencing. No implicit CRDT mode for ordinary actor state.
+
+| ID | Fault schedule | Expected result |
+| --- | --- | --- |
+| DS13 | Independent increments and decrements during partition, heal in every delivery order | Identical component vectors and value |
+| DS14 | Duplicate/reordered state or delta delivery | No duplicated count; idempotent join |
+| DS15 | Wrong incarnation, stale membership epoch, malformed vector or counter exhaustion | Reject without mutation |
+| DS16 | Replica restart with persisted component high-water | No component reset or reused writer identity; reject incompatible snapshot |
+
+Use the independent bounded PN-counter oracle in durable #16 as an abstract reference. A real guest/provider run must authenticate per-component writer provenance, verify schema and bounds before allocation, retain monotonic counters across restart, and report the exact backend binary/source and failure schedule. No membership change, Byzantine safety, network execution or financial invariant is established by the model. All nine backend cells per new case remain NOT_EXECUTED until actual guest receipts exist.
