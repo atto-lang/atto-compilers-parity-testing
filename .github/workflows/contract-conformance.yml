@@ -39,6 +39,24 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Execute independent native bundle binding references (not guest execution)
+        working-directory: contracts/parity/native-bundle-binding-v1
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          java -version
+          expected=27a3406378463817af65b05f6803841eb6dacfcfdd6bb1cf27f98763b2ed2c2b
+          node --test bundle-binding-v1.test.mjs | tee "$RUNNER_TEMP/native-binding-node.txt"
+          grep -F "bindings=4096; rejected mutations=20480; aggregate=$expected" "$RUNNER_TEMP/native-binding-node.txt"
+          grep -Fx '# tests 2' "$RUNNER_TEMP/native-binding-node.txt"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/native-binding-node.txt"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/native-binding-node.txt"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/native-binding-node.txt"
+          result="$(java BindingOracle.java)"
+          printf '%s\n' "$result"
+          test "$result" = "bindings=4096; aggregate=$expected"
+          echo 'NATIVE_BUNDLE_BINDING_REFERENCE_ONLY=PASS; COMPILED_GUEST=NOT_EXECUTED'
       - name: Execute finite independent-event trace model when present
         if: hashFiles('research/2026-12/trace-independent-events.mjs') != ''
         run: node research/2026-12/trace-independent-events.mjs
