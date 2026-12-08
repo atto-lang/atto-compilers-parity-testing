@@ -65,3 +65,17 @@ Companion independent finite reference: [atto-formal-verification #14](https://g
 | LOG05 | Deliberately broken test provider removes freshness, previous-term, or current-term guard | Detect each corresponding safety violation; never expose the defect switch in production |
 
 Apply all five obligations across the nine compiler targets as provider-backed qualification cases (45 additional planned cells, 90 combined with VOTE01–VOTE05). Capture term, configuration, leader, log indexes, entry identity, durable append events, commit indexes and fault schedule. Status remains NOT_EXECUTED until real guest/provider receipts exist. The abstract oracle assumes serialized elections, unique leader per term and immediate replication; it is not a network, disk, dynamic-membership or unbounded Raft proof.
+
+## Joint quorum certificate obligations (JOINT01–JOINT05)
+
+This stack extends VOTE and LOG cases without changing the parent PR's already executed contract-conformance receipt. Independent finite reference: [atto-formal-verification #15](https://github.com/atto-lang/atto-formal-verification/pull/15).
+
+| ID | Injected condition | Required observation |
+| --- | --- | --- |
+| JOINT01 | Joint-phase certificate has majority only in old configuration | Reject joint commitment; unchanged authoritative state |
+| JOINT02 | Joint-phase certificate has majority only in new configuration | Reject joint commitment; unchanged authoritative state |
+| JOINT03 | Certificate satisfies both majorities for the same expected configuration, term, index and prefix | Admit certificate under the reviewed protocol; no duplicate voter counting |
+| JOINT04 | Duplicate or foreign voter, stale configuration/phase, wrong term/index/prefix | Reject certificate before state publication |
+| JOINT05 | Broken provider attempts direct old-to-new transition without safely committed transition | Detect disjoint majority witness and reject unsafe transition in test harness |
+
+The bounded set model proves only its finite intersection predicates and abstract certificate admission. Safe membership transition ordering, persisted configuration recovery, authenticated signer provenance, actual network and disk behavior require separate implementation evidence. JOINT05 must run against a deliberately defective test provider, not expose a production bypass. Require identical normalized scenarios across nine compiler targets, with 45 new planned cells (135 combined VOTE/LOG/JOINT), all NOT_EXECUTED until real guest/provider receipts. Keep this stack separate from #101 so its recorded exact-head contract-conformance receipt remains valid.
