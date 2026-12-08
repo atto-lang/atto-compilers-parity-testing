@@ -1,10 +1,7 @@
 name: Supervisor subtree finite differential (HOST_REFERENCE_ONLY)
+# A stacked-base integration can change only inherited paths; qualify every PR head.
 on:
   pull_request:
-    paths:
-      - 'contracts/supervisor-subtree-reference-v1/**'
-      - 'src/bin/supervisor_subtree_reference.rs'
-      - '.github/workflows/supervisor-subtree-reference-v1.yml'
 permissions:
   contents: read
 jobs:
