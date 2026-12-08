@@ -48,7 +48,10 @@ jobs:
       - name: Execute all host differential and mutation cases
         run: |
           set -euo pipefail
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/actor-lifecycle-reference-target"
+          cargo +1.88.0 test --locked --bin actor_lifecycle_reference
           cargo +1.88.0 build --locked --bin actor_lifecycle_reference
-          timeout 240s target/debug/actor_lifecycle_reference > "$RUNNER_TEMP/actor-lifecycle-receipt.json"
+          timeout 240s "$CARGO_TARGET_DIR/debug/actor_lifecycle_reference" > "$RUNNER_TEMP/actor-lifecycle-receipt.json"
           cat "$RUNNER_TEMP/actor-lifecycle-receipt.json"
-          test -z "$(git status --porcelain)"
+          git status --porcelain --untracked-files=all
+          test -z "$(git status --porcelain --untracked-files=all)"
