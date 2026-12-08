@@ -35,3 +35,19 @@ Extend the existing same-source harness in [#41](https://github.com/atto-lang/at
 | DS12 | Crash after quorum but before reply | Reconcile command receipt; no duplicate mutation |
 
 For every case report actual guest source/tree, backend binary digest, runtime/provider version, process count, fault schedule, expected versus actual trace, execution mode (native AOT, VM/JIT, interpreter), and exact source head. Start with Rust and Java as implementation candidates; this ordering is not an implementation claim. Require explicit NOT_IMPLEMENTED, NOT_EXECUTED or FAIL until a real multi-process guest/provider run passes. The fixed three-member abstract oracle assumes trusted durable quorum and atomic publication; it cannot prove crash recovery, network transport, Raft or linearizability of the implementation. No backend may claim a pass from oracle results alone.
+
+## Persisted election vote crash obligations (VOTE01–VOTE05)
+
+Integrate these cases into the existing same-source harness (#41), using the independent [persisted vote crash model](https://github.com/atto-lang/atto-formal-verification/pull/13) as a bounded reference only. Do not assign DS numbers that may collide with other distributed-state work.
+
+| ID | Fault schedule | Required observation |
+| --- | --- | --- |
+| VOTE01 | Crash before durable vote persistence, before any reply | No affirmative reply; a later eligible vote may be persisted |
+| VOTE02 | Crash after durable vote persistence but before reply | Restart retains the vote; same-term different-candidate vote denied |
+| VOTE03 | Crash after affirmative reply, then restart | Same-term different-candidate vote denied; original recipient may retain its response |
+| VOTE04 | Retry or duplicate delivery of an affirmative vote | A voter contributes at most one distinct vote to a certificate |
+| VOTE05 | Faulty provider replies before persistence, crashes, then votes for another candidate | Harness detects two distinct competing majority certificates as a negative control |
+
+Each test must capture authenticated voter identity, configured membership, term, candidate, durable persistence boundary, response delivery and restart events. Do not mistake a process restart with the same in-memory object for durable recovery. VOTE05 uses an intentionally broken test provider only; the production provider must not expose a bypass.
+
+Apply the five obligations to Rust, Java, LLVM, Cranelift, Forge, .NET, Wasm, JS and Wasmtime (45 planned combinations). All are NOT_EXECUTED until real provider-backed execution with exact source and binary receipts. If the backend cannot host the required provider, report NOT_IMPLEMENTED or UNSUPPORTED explicitly. The abstract one-term, three-voter model is not a multi-term Raft or disk/network proof.
