@@ -102,3 +102,14 @@ The cumulative host reference is now in [durable #16](https://github.com/atto-la
 | DS40–DS42 | two-distinct-signer emergency recovery, atomic dual fencing, reserved capacity |
 
 All 153 additional guest cells are NOT_EXECUTED. The 42 × 9 = 378 registered combinations are obligations, not a parity result. Host source, native execution and symbolic protocol checks are distinct evidence classes. The trusted anchor is simulated using same-host SQLite; there is no production independent trust domain, authenticated network transport, Raft provider or deployed guest integration. The proposed recovery-quorum membership model in durable #16 is not a native recovery-key rotation implementation.
+
+
+### DS43–DS45: recovery-quorum membership generation
+
+| ID | Required executed guest/provider behavior |
+| --- | --- |
+| DS43 | Rotate one recovery slot using two distinct current signatures and replacement proof; reject duplicate approval, cross-role key and historical key reuse |
+| DS44 | Crash before/after recovery membership commit; reject old-generation permit even when both signers remain active; preserve writer epoch and receipt prefix |
+| DS45 | Reject new-generation permit signed with retired slot key; admit current quorum; verify persisted recovery-key history |
+
+Native witness [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16), commit b8e63d31f585ecdf07be46981ed4ce4ebe96fde1, header blob a7cfefb2920e88c27093e7f1ef64d9b6f744cd5b and fixture 84626a142a36af46ebf73b3e824b76553f2d4c22: 12/12 local GCC/Clang optimized and ASan/UBSan runs. Bounded generation model: 36,936 admissions, 24 stale-surviving-quorum mutant witnesses. The 27 additional guest cells remain NOT_EXECUTED. 45 scenarios × 9 backends = 405 registered obligations, not executed compiler parity.
