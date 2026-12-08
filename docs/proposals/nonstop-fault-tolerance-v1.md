@@ -135,3 +135,14 @@ Native witness: [durable #16](https://github.com/atto-lang/atto-durable-objects.
 | DS51 | Takeover crash before anchor commit preserves old epoch and no receipt; crash after commit preserves new epoch and exact historical receipt, including lookup after expiry |
 
 Native witness: [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16), implementation ac730af84c71c8f11f635f823c2600dc7312c490, exact header/fixture Git blobs verified; 12/12 GCC/Clang optimized and ASan/UBSan executions. Bounded clock model 3,750 admission schedules. These 27 additional guest cells are NOT_EXECUTED; 51 × 9 = 459 registered obligations. Trusted host wall time and durable independent anchor are assumptions; expiration is sampled at admission, not a hard commit deadline or active-writer lease.
+
+
+### DS52–DS54: receipt HMAC key generation cutovers
+
+| ID | Required guest/provider behavior |
+| --- | --- |
+| DS52 | Signed head-bound receipt key rotation; new receipts use new generation, old receipts remain verifiable; missing or incorrect key ring rejected |
+| DS53 | Crash before/after key schedule commit; exact historical rotation receipt and original operation retry survive recovery |
+| DS54 | Reject forged or stale-head rotation, prior-key reuse, consecutive empty generations and corrupted history; takeover using full key ring preserves state |
+
+Native witness: [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16), commit 71213af4aea49775abab70c7f43e61c5eeb52232; four local/remote file Git identities matched. 12/12 native GCC/Clang optimized and ASan/UBSan executions; symbolic key-schedule model 103,770 checks across 1,153 states. All 27 added guest cells remain NOT_EXECUTED; 54 scenarios × 9 backends = 486 registered obligations, not executed parity. Historical secrets remain required; secure destruction, external key custody and actual remote anchor are not provided.
