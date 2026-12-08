@@ -124,3 +124,14 @@ Native witness [durable #16](https://github.com/atto-lang/atto-durable-objects.a
 | DS48 | Altered signed request cannot identify the original receipt; wrong scope and anchor instance and impossible future metadata are rejected |
 
 Native witness: [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16), implementation commit a989c1797e6adf8d130aceae7875a4698a73f79c; 12/12 local GCC/Clang optimized and ASan/UBSan executions. The bounded model checks 305,880 admissions, 66,760 historical lookups and 66,760 replay cases. Takeover receipt process-exit coverage is still outstanding. All 27 new guest cells are NOT_EXECUTED; 48 scenarios × 9 backends = 432 registered obligations, not executed compiler parity. Query access is a trusted local administrative boundary, not production transport authentication.
+
+
+### DS49–DS51: signed expiry, durable clock admission and takeover receipt crash boundaries
+
+| ID | Required guest/provider behavior |
+| --- | --- |
+| DS49 | Signed administrative time bounds, inclusive start/exclusive expiry, tampered bounds and oversized window rejected |
+| DS50 | Persist a valid observed clock advance despite rejected expired permit; after restart reject a backwards clock even for an otherwise authorized request |
+| DS51 | Takeover crash before anchor commit preserves old epoch and no receipt; crash after commit preserves new epoch and exact historical receipt, including lookup after expiry |
+
+Native witness: [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16), implementation ac730af84c71c8f11f635f823c2600dc7312c490, exact header/fixture Git blobs verified; 12/12 GCC/Clang optimized and ASan/UBSan executions. Bounded clock model 3,750 admission schedules. These 27 additional guest cells are NOT_EXECUTED; 51 × 9 = 459 registered obligations. Trusted host wall time and durable independent anchor are assumptions; expiration is sampled at admission, not a hard commit deadline or active-writer lease.
