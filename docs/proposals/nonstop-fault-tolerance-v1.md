@@ -53,3 +53,13 @@ For an explicitly selected eventual-consistency profile, qualify a PN-counter wi
 | DS16 | Replica restart with persisted component high-water | No component reset or reused writer identity; reject incompatible snapshot |
 
 Use the independent bounded PN-counter oracle in durable #16 as an abstract reference. A real guest/provider run must authenticate per-component writer provenance, verify schema and bounds before allocation, retain monotonic counters across restart, and report the exact backend binary/source and failure schedule. No membership change, Byzantine safety, network execution or financial invariant is established by the model. All nine backend cells per new case remain NOT_EXECUTED until actual guest receipts exist.
+
+### DS17–DS19: persisted lease-clock and receipt admission
+
+| ID | Fault schedule | Expected observation |
+| --- | --- | --- |
+| DS17 | Trusted host observes expiry, rejects a command, restarts, then supplies an earlier time | Persisted high-water rejects clock rollback; no state/receipt/outbox mutation |
+| DS18 | Process A observes a pre-expiry time; process B advances the watermark past expiry; A resumes its business transaction | Recheck under the serialization point rejects A; no stale publication |
+| DS19 | Stored outbox event bytes match but its operation ID differs from the durable command receipt | Fail closed; never return a successful duplicate receipt |
+
+Use [durable #9](https://github.com/atto-lang/atto-durable-objects.atto/pull/9) as the same-host SQLite candidate and [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16) as the abstract clock-admission reference. The host-supplied clock is trusted; the persisted watermark is deliberately committed even on business rejection. It is not a network clock synchronization or consensus mechanism. For each backend capture exact source, provider and binary identity, process/restart and observation ordering, final persisted state and explicit error classification. All new guest cells are NOT_EXECUTED until real execution is captured.
