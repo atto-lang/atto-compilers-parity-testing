@@ -87,3 +87,18 @@ The bounded two-writer grow-only component reference in [durable #16](https://gi
 | DS25 | Duplicate receipt rank, invalid stored key/class or mismatched terminal pair | Fail closed before admitting the writer, with explicit diagnostic |
 
 [Durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16) now has a reusable bounded host reference and an exact-file GCC/Clang witness, 12/12 final-fixture runs, including 64 concurrent calls and 16 reopen retries per run. The separate bounded model checks 127 valid histories, 25,998 single-pair corruptions and other structural negatives; coherent rewrites can remain valid, so authentication/rollback protection is not established. All 27 new compiled guest cells remain NOT_EXECUTED until actual provider/guest receipts are available.
+
+
+### DS26–DS42: authenticated persistent state and recovery (host reference integrated)
+
+The cumulative host reference is now in [durable #16](https://github.com/atto-lang/atto-durable-objects.atto/pull/16), integration commit [7582c84](https://github.com/atto-lang/atto-durable-objects.atto/commit/7582c847af7358aebac76b39671dfcb34ca0c7e6). Its exact eleven integrated blobs were verified against the retained local candidate. The machine-readable schedules are in `tests/writer_epoch_parity_v1.json` (blob 5461443c1161c1ea054e2817fa85d368185fd6a7). They extend DS01–DS25 as follows:
+
+| Fixtures | Host obligations |
+| --- | --- |
+| DS26–DS29 | authenticated rollback and divergent-prefix rejection, crash windows, missing anchor |
+| DS30–DS33 | stale writer fencing, competing takeover, pending receipt recovery, epoch exhaustion |
+| DS34–DS36 | signed supervisor permits, capability authentication, replay and retired capability rejection |
+| DS37–DS39 | supervisor key generation rotation, crash reconciliation, concurrent authority changes |
+| DS40–DS42 | two-distinct-signer emergency recovery, atomic dual fencing, reserved capacity |
+
+All 153 additional guest cells are NOT_EXECUTED. The 42 × 9 = 378 registered combinations are obligations, not a parity result. Host source, native execution and symbolic protocol checks are distinct evidence classes. The trusted anchor is simulated using same-host SQLite; there is no production independent trust domain, authenticated network transport, Raft provider or deployed guest integration. The proposed recovery-quorum membership model in durable #16 is not a native recovery-key rotation implementation.
