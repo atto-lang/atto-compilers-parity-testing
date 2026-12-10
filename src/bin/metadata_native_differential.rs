@@ -4,6 +4,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fs;
+use std::io::Read;
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
@@ -105,9 +106,23 @@ impl Drop for Work { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
 
 #[derive(Default, Debug, PartialEq, Eq)]
 struct Counts { cases: usize, executions: usize, rejections: usize, traps: usize, unsupported: usize }
-fn qualify(backend: &str, compiler: &Path, clang: &Path, cases: &[Case]) -> R<Counts> {
-    require(matches!(backend, "llvm" | "forge"), "unknown backend")?;
-    let forge = backend == "forge";
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Profile { Llvm, ForgeEight, ForgeFull }
+impl Profile {
+    fn parse(s: &str) -> R<Self> {
+        match s { "llvm" => Ok(Self::Llvm), "forge" => Ok(Self::ForgeEight),
+            "forge-full" => Ok(Self::ForgeFull), _ => Err("unknown backend/profile".into()) }
+    }
+    fn forge(self) -> bool { self != Self::Llvm }
+    fn unsupported(self, case: &Case) -> bool { self == Self::ForgeEight && case.id == "max-arity" }
+    fn expected(self) -> Counts {
+        let unsupported = usize::from(self == Self::ForgeEight);
+        Counts { cases: 90, executions: (90 - 13 - unsupported) * 2,
+            rejections: 13, traps: 20, unsupported }
+    }
+}
+fn qualify(profile: Profile, compiler: &Path, clang: &Path, cases: &[Case]) -> R<Counts> {
+    let forge = profile.forge();
     require(cases.len() == 90 && cases.iter().filter(|c| c.want == "reject").count() == 13
         && cases.iter().filter(|c| c.want == "trap").count() == 10, "wrong corpus cardinality")?;
     require(cases.iter().any(|c| c.id == "max-arity" && c.want != "reject" && c.want != "trap"), "missing positive max-arity case")?;
@@ -128,7 +143,7 @@ fn qualify(backend: &str, compiler: &Path, clang: &Path, cases: &[Case]) -> R<Co
             run(&compiler, &[OsStr::new("--experimental-metadata-scalar-v1"), source.as_os_str()])?
         };
         counts.cases += 1;
-        let unsupported = forge && case.id == "max-arity";
+        let unsupported = profile.unsupported(case);
         if case.want == "reject" || unsupported {
             require(reject(&compiled), &format!("{}: expected explicit rejection, got {}", case.id, compiled.status))?;
             if unsupported { counts.unsupported += 1; } else { counts.rejections += 1; }
@@ -152,18 +167,20 @@ fn qualify(backend: &str, compiler: &Path, clang: &Path, cases: &[Case]) -> R<Co
             counts.executions += 1;
         }
     }
-    require(counts == (Counts { cases: 90, executions: if forge { 152 } else { 154 },
-        rejections: 13, traps: 20, unsupported: usize::from(forge) }), "wrong final counts")?;
+    require(counts == profile.expected(), "wrong final counts")?;
     Ok(counts)
 }
 
 fn main_result() -> R<()> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     require(a.len() == 4 || (a.len() == 6 && a[4] == "--clang"),
-        "usage: metadata_native_differential llvm|forge COMPILER CORPUS SHA256 [--clang PATH]")?;
-    let data = io(fs::read(&a[2]))?;
+        "usage: metadata_native_differential llvm|forge|forge-full COMPILER CORPUS SHA256 [--clang PATH]")?;
+    let profile = Profile::parse(&a[0])?;
+    // Bound allocation before validating the framing/digest.
+    let mut data = Vec::new();
+    io(io(fs::File::open(&a[2]))?.take(262145).read_to_end(&mut data))?;
     let cases = corpus(&data, &a[3])?;
-    let counts = qualify(&a[0], Path::new(&a[1]), Path::new(a.get(5).map(String::as_str).unwrap_or("clang")), &cases)?;
+    let counts = qualify(profile, Path::new(&a[1]), Path::new(a.get(5).map(String::as_str).unwrap_or("clang")), &cases)?;
     println!("METADATA_NATIVE_DIFFERENTIAL {}", json!({"backend": a[0], "cases": counts.cases,
         "executions": counts.executions, "rejections": counts.rejections, "traps": counts.traps,
         "unsupported": counts.unsupported}));
@@ -195,6 +212,22 @@ mod tests {
             b"x\t0\tYQ==\r\n", b"x\t0\tYQ==", b"x\t0\tYQ==\textra\n", b"x\t9223372036854775808\tYQ==\n"] {
             assert!(parse(bad).is_err());
         }
+    }
+    #[test]
+    fn full_arity_profile_requires_execution_not_rejection() {
+        let c = Case { id: "max-arity".into(), want: "1362".into(), source: vec![b'a'] };
+        let ordinary = Case { id: "other".into(), want: "42".into(), source: vec![b'a'] };
+        for name in ["llvm", "forge", "forge-full"] {
+            let p = Profile::parse(name).unwrap();
+            assert_eq!(p.forge(), name != "llvm");
+            assert_eq!(p.unsupported(&c), name == "forge");
+            assert!(!p.unsupported(&ordinary));
+            assert_eq!(p.expected().executions, if name == "forge" { 152 } else { 154 });
+            assert_eq!(p.expected().unsupported, usize::from(name == "forge"));
+            assert_eq!(p.expected().rejections, 13);
+            assert_eq!(p.expected().traps, 20);
+        }
+        assert!(Profile::parse("auto").is_err());
     }
     #[test]
     fn process_status_distinguishes_signals_from_numeric_exit() {
