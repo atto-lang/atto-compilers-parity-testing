@@ -1,0 +1,7 @@
+# Forge private native frame candidate qualification
+
+This independent reference checks the arithmetic and host stack-envelope model for atto-source.forge #1030, not an arbitrary native program or the machine-code emitter. Use the exact public candidate commit `64477ee771aa4a84c8529773cdc0953f6720dc87`, tree `010146bdaa61b2f2017cd0220d4af9063c910768` and header blob `a41e198e1b30539a4c238c1372256c7c1eae5a1b`. Do not count a different header as qualified.
+
+Run Z3 on `formal/forge-private-frame-v1.smt2`; require eight UNSAT results and then two SAT mutation controls. Compile `tools/metadata-scalar-v1/forge-frame-model.cpp` against the pinned Forge compiler directory with GCC and Clang, C++20, O2, ASan and UBSan, strict warnings, no PIE. Require `FORGE_FRAME_MODEL frames=4352 graph_paths=2107392 denied=4 max=294952` on each build. The path oracle enumerates explicit bounded call paths and independently counts words, rather than copying the dynamic-programming recurrence.
+
+The new frame keeps old <=8-argument offsets and reserves extra private slots only where required. Public arity remains four. The worst-case envelope for the specified 256-node/16-argument/128-frame profile is 294952 bytes, not a whole process stack bound. A compiler-generated guest suite, actual register/stack argument fidelity, full regression and exact-head CI remain separately required. No variadic, receiver or ownership-capture claim.
