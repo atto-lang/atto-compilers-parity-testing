@@ -1,0 +1,94 @@
+name: Bounded link mode publication model (reference only)
+on:
+  pull_request:
+    paths:
+      - 'tests/link-mode-publication-model.test.mjs'
+      - 'formal/link-generation-lease.smt2'
+      - 'formal/package-instance-publication.smt2'
+      - 'formal/qualified-provider-symbol-reference.mjs'
+      - 'formal/provider-abi-separation.smt2'
+      - 'formal/qualified-consumer-binding-reference.mjs'
+      - 'formal/provider-status-composition.smt2'
+      - 'formal/portable-scalar-outcome.smt2'
+      - 'formal/portable-ordered-status.smt2'
+      - 'formal/portable-call-prefix.smt2'
+      - '.github/workflows/link-mode-publication-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact head and execute bounded reference model
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git hash-object tests/link-mode-publication-model.test.mjs)" = "$(git rev-parse HEAD:tests/link-mode-publication-model.test.mjs)"
+          node --version
+          node tests/link-mode-publication-model.test.mjs | tee "$RUNNER_TEMP/link-mode-model.json"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(r.keyPairs!==65536||r.cases!==4194304||r.accepted!==512||r.rejected!==4193792||r.histories!==524288||Object.keys(r.omissionWitnesses).length!==8||Object.keys(r.gateWitnesses).length!==6||[...Object.values(r.omissionWitnesses),...Object.values(r.gateWitnesses)].some(x=>x<=0))process.exit(1)' "$RUNNER_TEMP/link-mode-model.json"
+          echo 'SCOPE=BOUNDED_REFERENCE_ONLY GUEST_EXECUTION=NOT_EXECUTED'
+      - name: Inductive generation lifetime and mutant controls
+        run: |
+          set -euo pipefail
+          if ! command -v z3 >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y z3; fi
+          z3 --version
+          z3 formal/link-generation-lease.smt2 | tee "$RUNNER_TEMP/lease-verdicts"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/lease-verdicts"
+          echo 'LINK_GENERATION_LEASE_PASS scope=ABSTRACT_INDUCTIVE_MODEL'
+      - name: Package identity, ABI and authorized publication
+        run: |
+          set -euo pipefail
+          z3 formal/package-instance-publication.smt2 | tee "$RUNNER_TEMP/package-verdicts"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/package-verdicts"
+          echo 'PACKAGE_INSTANCE_PUBLICATION_PASS scope=ABSTRACT_MODEL'
+      - name: Qualified symbol roundtrip and mutation controls
+        run: |
+          set -euo pipefail
+          node formal/qualified-provider-symbol-reference.mjs | tee "$RUNNER_TEMP/qualified-symbol.json"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(r.roundtrips!==7560||r.distinct!==7560||r.malformedRejected!==5||!r.framingWitness||JSON.stringify(r.omissions)!=="[6300,6480,6300,6300,6048]")process.exit(1)' "$RUNNER_TEMP/qualified-symbol.json"
+      - name: Distinct ABI and full-width result proof
+        run: |
+          set -euo pipefail
+          z3 formal/provider-abi-separation.smt2 | tee "$RUNNER_TEMP/provider-abi-verdicts"
+          printf 'unsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/provider-abi-verdicts"
+          echo PROVIDER_ABI_SEPARATION_PASS
+      - name: Bounded consumer binding and provider availability reference
+        run: |
+          set -euo pipefail
+          node formal/qualified-consumer-binding-reference.mjs | tee "$RUNNER_TEMP/consumer-binding.json"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(r.cases!==279936||r.accepted!==216||r.rejected!==279720||JSON.stringify(r.witnesses)!=="{\"alias\":1728,\"identity\":1728,\"unused\":5616,\"version\":432}")process.exit(1)' "$RUNNER_TEMP/consumer-binding.json"
+      - name: Checked provider status composition
+        run: |
+          set -euo pipefail
+          z3 formal/provider-status-composition.smt2 | tee "$RUNNER_TEMP/status-composition"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/status-composition"
+          echo PROVIDER_STATUS_COMPOSITION_PASS
+      - name: Proposed portable scalar outcome normalization
+        run: |
+          set -euo pipefail
+          z3 formal/portable-scalar-outcome.smt2 | tee "$RUNNER_TEMP/portable-outcome"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/portable-outcome"
+          echo PORTABLE_SCALAR_OUTCOME_MODEL_PASS
+      - name: Ordered portable status composition
+        run: |
+          set -euo pipefail
+          z3 formal/portable-ordered-status.smt2 | tee "$RUNNER_TEMP/portable-ordered-status"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/portable-ordered-status"
+          echo PORTABLE_ORDERED_STATUS_MODEL_PASS
+      - name: Arbitrary-length ordered call prefix and publication
+        run: |
+          set -euo pipefail
+          test "$(git hash-object formal/portable-call-prefix.smt2)" = bf73be0defa76aa519d9be3c2b3dd5b085a6ba27
+          z3 formal/portable-call-prefix.smt2 | tee "$RUNNER_TEMP/call-prefix-verdicts"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' | diff - "$RUNNER_TEMP/call-prefix-verdicts"
+          echo PORTABLE_CALL_PREFIX_MODEL_PASS
