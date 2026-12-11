@@ -72,6 +72,14 @@
     {
       "name": "classes-traits-casting",
       "expectation": "checks/classes-traits-casting/expectation.json"
+    },
+    {
+      "name": "actor-mailbox-sequencing",
+      "expectation": "checks/actor-mailbox-sequencing/expectation.json"
+    },
+    {
+      "name": "actor-message-fencing",
+      "expectation": "checks/actor-message-fencing/expectation.json"
     }
   ],
   "negative_policy": "compile-reject cases must fail in the frontend/typechecker for the intended reason; crash/ICE is never a pass.",

@@ -89,5 +89,18 @@
       "runtime ownership operation requires typed lowering in Forge"
     ]
   },
-  "cranelift": {}
+  "cranelift": {
+    "unsupported_actor": [
+      "actor runtime is unsupported by the Cranelift scalar profile"
+    ],
+    "unsupported_async": [
+      "async runtime is unsupported by the Cranelift scalar profile"
+    ],
+    "unsupported_critical": [
+      "critical-section runtime is unsupported by the Cranelift scalar profile"
+    ],
+    "unsupported_select": [
+      "select is unsupported by the Cranelift scalar profile"
+    ]
+  }
 }

@@ -24,7 +24,7 @@ Case 31 is a Java reference-test target. Backends that currently reject static s
 
 ## Multi-file whole-program layer
 
-The `checks/` tree adds 16 positive programs and two negative syntax probes.
+The `checks/` tree adds 18 positive programs and two negative syntax probes.
 Positive `main.ores` files each import three unique local files and assert
 their semantic expectations. The Rust runner fingerprints the recursively
 reachable graph and records those files for each backend result.

@@ -33,6 +33,13 @@ A compiler/backend only passes when it consumes the same source graph, finishes 
 
 `optional-parameters` is intentionally a spec-convergence probe for the desired distinction between `T?` (Option shorthand) and `name?` (omittable parameter). Keep it frontier until the canonical grammar and every backend agree.
 
+## Actor frontier (November 2026 legacy candidates)
+
+- `checks/actor-mailbox-sequencing/`: three queued messages must produce the ordered sequence 1, 2, 3 through actor-owned critical state.
+- `checks/actor-message-fencing/`: reject stale-generation and foreign-tenant application messages without modifying state; accept one current input.
+
+Both graphs have three direct imports and exact stdout and empty stderr oracles. They remain unvalidated, not executed evidence. Neither proves supervisor restart, suspension non-reentrancy, physical tenant heaps, or an IsolateVM security boundary. Unsupported features remain parity gaps. Do not rewrite a graph per backend or export private source without authorization.
+
 ## Differential-testing references
 
 - GCC torture tests: https://gcc.gnu.org/onlinedocs/gccint/C-Tests.html

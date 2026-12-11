@@ -1,6 +1,6 @@
 # Execution and parity gate
 
-The checked-in corpus is fail-closed. The default CI audits 35 legacy programs (including four unvalidated signed-i64 boundary candidates), 16 positive multi-file checks and 2 negative probes, yielding 53 logical cases and 318 required backend/case pairs across Java, LLVM, WASM, .NET, Forge and Cranelift. JavaScript is an optional seventh target (`--backend js`), not a substitute for Forge. It makes no compiler-parity claim unless a case is explicitly validated and an exact backend adapter executes it.
+The checked-in corpus is fail-closed. The default CI audits 36 legacy programs (including four unvalidated signed-i64 boundary candidates), 18 positive multi-file checks and 2 negative probes, yielding 56 logical cases and 336 required backend/case pairs across Java, LLVM, WASM, .NET, Forge and Cranelift. JavaScript is an optional seventh target (`--backend js`), not a substitute for Forge. It makes no compiler-parity claim unless a case is explicitly validated and an exact backend adapter executes it.
 
 ## Rust-only tooling
 
