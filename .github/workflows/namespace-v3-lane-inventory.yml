@@ -1,0 +1,30 @@
+name: Namespace v3 candidate lane inventory (source-only)
+on:
+  pull_request:
+    paths:
+      - 'fixtures/package-namespace-v3/**'
+      - '.github/workflows/namespace-v3-lane-inventory.yml'
+  push:
+    paths:
+      - 'fixtures/package-namespace-v3/**'
+      - '.github/workflows/namespace-v3-lane-inventory.yml'
+permissions:
+  contents: read
+jobs:
+  lane-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Confirm exact source head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Test candidate lane inventory and negative cases (NOT guest parity)
+        run: node --test fixtures/package-namespace-v3/compiler-lanes.test.mjs
