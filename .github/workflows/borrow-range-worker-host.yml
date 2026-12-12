@@ -1,0 +1,51 @@
+name: Borrow range LLVM Wasm worker host
+on:
+  pull_request:
+    paths: ['contracts/borrow-range-guest-v1/**', '.github/workflows/borrow-range-worker-host.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: parity
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Fetch exact public trees and build producer
+        env:
+          PARITY_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          get() {
+            git init "$1"
+            (
+              cd "$1"
+              GIT_TERMINAL_PROMPT=0 git -c credential.helper= fetch --no-tags --depth=1 "https://github.com/$2.git" "$3"
+              git checkout --detach FETCH_HEAD
+              test "$(git rev-parse HEAD)" = "$3"
+              test "$(git rev-parse HEAD^{tree})" = "$4"
+              test -z "$(git status --porcelain)"
+            )
+          }
+          test "$(git -C parity rev-parse HEAD)" = "$PARITY_HEAD"
+          test -z "$(git -C parity status --porcelain)"
+          get shared atto-lang/atto-common-source c51bdc7de84a734aeea37b07eadecd8cd650ebfe 7ed97bacd329ed2263ff75880901c3fc8e04ac03
+          get compiler atto-lang/atto-source.llvm afd49f9284690af3c5f27b5f897ef07689397bfe 744d3c2396844473a55295865c7e06be62ebde6f
+          get host atto-lang/atto-source.wasm 468926861b726f970e216ada3920b90d42273684 4e7867c099c7a9ed4077594e50bee7b2a0ab7784
+          rustc --edition=2021 -D warnings parity/contracts/borrow-range-guest-v1/generate.rs -o "$RUNNER_TEMP/generate"
+          "$RUNNER_TEMP/generate" shared/stdlib/core/borrow_ranges.atto fixtures
+          sha256sum fixtures/*.atto
+          cd compiler
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends llvm-dev clang lld cmake ninja-build
+          cmake -S . -B build -G Ninja -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target oreslang-llvmc --parallel 2
+      - name: Execute actual compiled bytes via the real disposable worker
+        run: node parity/contracts/borrow-range-guest-v1/llvm-worker.mjs compiler/build/oreslang-llvmc fixtures host
