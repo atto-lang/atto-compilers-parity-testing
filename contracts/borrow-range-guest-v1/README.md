@@ -10,3 +10,6 @@ The initial canonical harness head `da5bcefca459e0d588fcc6ca4377da32c906db48` pa
 
 ## Bounded test harness revision
 The monolithic fixture exceeded Cranelift's existing 512-token/function and 16-return-guard limits. Generate four eight-assertion pure functions with a four-guard main; all backends receive identical sharded source and the library bytes are unchanged. A failure propagates its original 1..32 index; wrong-expectation control returns 1. No compiler limit is changed. The .NET pin now targets the repaired #1047 branch (323915228d05); its earlier monolithic corpus passed [49009544609](https://github.com/atto-co/atto-ci/actions/runs/49009544609). New grouped fixture qualification is independent of those historical receipts. This pin is not main or release certification.
+
+## Additional execution host candidate
+The Worker adapter runs the exact rs-emitted bytes in the actual atto-source.wasm disposable Node worker, with bound digests, bounded memory and no host imports. It requires real execution and rejects digest mismatch. This is separate host qualification, not an eighth source compiler. No browser or Wasmtime claim.
