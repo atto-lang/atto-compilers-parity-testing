@@ -1,0 +1,26 @@
+name: Strong edge publication finite model (MODEL_ONLY)
+on:
+  pull_request:
+    paths: ['formal/strong-edge-publication-v1.mjs', '.github/workflows/strong-edge-publication-v1.yml']
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Replay exact reference and mutation control
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$HEAD"
+          test "$(git hash-object formal/strong-edge-publication-v1.mjs)" = 818ffe682742027be78fee2ac69d0b7436be7c40
+          actual="$(node formal/strong-edge-publication-v1.mjs)"
+          printf '%s\n' "$actual"
+          test "$actual" = '{"dags":543,"cases":834048,"published":645384,"staleRejections":123984,"unfencedViolations":9552}'
+          test -z "$(git status --porcelain)"
