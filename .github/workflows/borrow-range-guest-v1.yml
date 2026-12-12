@@ -1,0 +1,177 @@
+name: Canonical shared borrow-range guest matrix
+on:
+  pull_request:
+    paths: ['contracts/borrow-range-guest-v1/**', '.github/workflows/borrow-range-guest-v1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guests:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: js
+            head: 10f7f4fcbd741247c7d59143aea738829195e461
+            tree: d74764fe30e264055064d61c48e78d1c56ee1a75
+          - kind: rs
+            head: b66761aa5fa12b1b2fd11194641a936b194d1b4c
+            tree: 48ae8d2b22184e41fb709955f6ce860524aa789d
+          - kind: llvm
+            head: afd49f9284690af3c5f27b5f897ef07689397bfe
+            tree: 744d3c2396844473a55295865c7e06be62ebde6f
+          - kind: java
+            head: b9bcec1a450bc28f377b935b7d848835927ff8c1
+            tree: 3d081e3448b0ec0f5dd03be374d6dbb130a26700
+          - kind: forge
+            head: efb2662a82e34376966a49cb1322e9480ddfb3df
+            tree: ad495657e47ad9ec456764ee2043f69c6cef0432
+          - kind: cranelift
+            head: c15ccd62b9b218149ddc2d57dbdcb6935f320f1a
+            tree: f302ac0f761575c407652b69c63aaa3e3bb980cc
+          - kind: net
+            head: 31d594fcff167c58f1f9ccf2c99f98f8711d2b0c
+            tree: 19034e72ca31f9fbc4eec5108ee2a7bc2809f151
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          path: parity
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Fetch exact public sources and generate common guest inputs
+        env:
+          PARITY_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          KIND: ${{ matrix.kind }}
+          HEAD: ${{ matrix.head }}
+          TREE: ${{ matrix.tree }}
+        run: |
+          set -euo pipefail
+          get() {
+            git init "$1"
+            (
+              cd "$1"
+              GIT_TERMINAL_PROMPT=0 git -c credential.helper= fetch --no-tags --depth=1 "https://github.com/$2.git" "$3"
+              git checkout --detach FETCH_HEAD
+              test "$(git rev-parse HEAD)" = "$3"
+              test "$(git rev-parse HEAD^{tree})" = "$4"
+              test -z "$(git status --porcelain)"
+            )
+          }
+          test "$(git -C parity rev-parse HEAD)" = "$PARITY_HEAD"
+          test -z "$(git -C parity status --porcelain)"
+          get shared atto-lang/atto-common-source c51bdc7de84a734aeea37b07eadecd8cd650ebfe 7ed97bacd329ed2263ff75880901c3fc8e04ac03
+          get compiler "atto-lang/atto-source.$KIND" "$HEAD" "$TREE"
+          rustc --edition=2021 --test -D warnings parity/contracts/borrow-range-guest-v1/generate.rs -o "$RUNNER_TEMP/generator-test"
+          "$RUNNER_TEMP/generator-test"
+          rustc --edition=2021 -D warnings parity/contracts/borrow-range-guest-v1/generate.rs -o "$RUNNER_TEMP/generate"
+          "$RUNNER_TEMP/generate" shared/stdlib/core/borrow_ranges.atto fixtures
+          sha256sum fixtures/*.atto
+      - name: Build Rust to Wasm
+        if: matrix.kind == 'rs'
+        working-directory: compiler
+        run: cargo build --locked --release --bin attoc
+      - name: Build LLVM
+        if: matrix.kind == 'llvm'
+        working-directory: compiler
+        run: cargo build --locked --offline --release --bin atto-llvm
+      - name: Build Forge
+        if: matrix.kind == 'forge'
+        working-directory: compiler
+        run: |
+          cmake -S . -B build -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target oresforge --parallel 2
+      - name: Build Cranelift
+        if: matrix.kind == 'cranelift'
+        working-directory: compiler
+        run: cargo build --locked --release --bin orescranelift
+      - name: Set up GraalVM
+        if: matrix.kind == 'java'
+        uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with:
+          version: '25.3'
+          java-version: '25'
+          distribution: 'graalvm'
+      - name: Run Java linked Truffle guests
+        if: matrix.kind == 'java'
+        run: |
+          set -euo pipefail
+          export ATTO_BORROW_FIXTURES="$PWD/fixtures"
+          target=compiler/src/test/java/dev/oreslang/SharedBorrowRangeParityGuestTest.java
+          test ! -e "$target"
+          cp parity/contracts/borrow-range-guest-v1/SharedBorrowRangeParityGuestTest.java "$target"
+          cd compiler
+          mvn -B -ntp -Dtest=SharedBorrowRangeParityGuestTest -DfailIfNoTests=true test
+          grep -F 'tests="1"' target/surefire-reports/TEST-dev.oreslang.SharedBorrowRangeParityGuestTest.xml
+      - name: Run JS and Wasm guest adapters
+        if: matrix.kind == 'js' || matrix.kind == 'rs'
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          set -euo pipefail
+          if [ "$KIND" = js ]; then
+            node parity/contracts/borrow-range-guest-v1/guest.mjs js compiler/src/program-v2.mjs fixtures
+          else
+            node parity/contracts/borrow-range-guest-v1/guest.mjs rs compiler/target/release/attoc fixtures
+          fi
+      - name: Run LLVM native AOT guest
+        if: matrix.kind == 'llvm'
+        run: |
+          set -euo pipefail
+          for case in positive changed; do
+            compiler/target/release/atto-llvm "fixtures/$case.atto" -o "fixtures/$case.elf"
+            readelf -h "fixtures/$case.elf"
+            status=0; timeout 15s "fixtures/$case.elf" || status=$?
+            expected=42; if [ "$case" = changed ]; then expected=1; fi
+            test "$status" = "$expected"
+          done
+          if compiler/target/release/atto-llvm fixtures/invalid.atto -o fixtures/invalid.elf; then exit 1; fi
+          test ! -e fixtures/invalid.elf
+          echo BORROW_RANGE_GUEST_PASS llvm_native_aot
+      - name: Run Forge emitted native call assembly
+        if: matrix.kind == 'forge'
+        run: |
+          set -euo pipefail
+          cat > fixtures/forge-host.c <<'C'
+          #include <stdint.h>
+          extern int64_t oresforge_entry(int64_t, int64_t, int64_t, int64_t);
+          int main(void) { int64_t v = oresforge_entry(0, 0, 0, 0); return (v >= 0 && v <= 255) ? (int)v : 255; }
+          C
+          for case in positive changed; do
+            compiler/build/oresforge emit-call-asm x86_64 "fixtures/$case.atto" > "fixtures/$case.s"
+            cc -o "fixtures/$case.elf" "fixtures/$case.s" fixtures/forge-host.c
+            status=0; timeout 15s "fixtures/$case.elf" || status=$?
+            expected=42; if [ "$case" = changed ]; then expected=1; fi
+            test "$status" = "$expected"
+          done
+          if compiler/build/oresforge emit-call-asm x86_64 fixtures/invalid.atto > fixtures/invalid.s; then exit 1; fi
+          test ! -s fixtures/invalid.s
+          echo BORROW_RANGE_GUEST_PASS forge_native_asm
+      - name: Run Cranelift native JIT
+        if: matrix.kind == 'cranelift'
+        run: |
+          set -euo pipefail
+          test "$(compiler/target/release/orescranelift run fixtures/positive.atto)" = 42
+          test "$(compiler/target/release/orescranelift run fixtures/changed.atto)" = 1
+          if compiler/target/release/orescranelift run fixtures/invalid.atto > fixtures/invalid.out; then exit 1; fi
+          test ! -s fixtures/invalid.out
+          echo BORROW_RANGE_GUEST_PASS cranelift_jit
+      - name: Run strict .NET Native AOT candidate
+        if: matrix.kind == 'net'
+        run: |
+          set -euo pipefail
+          dotnet --list-sdks
+          cd compiler
+          for case in positive changed; do
+            bash scripts/publish-linux.sh "../fixtures/$case.atto" "artifacts/borrow-$case" --structured
+            status=0; timeout 15s "artifacts/borrow-$case/linux-x64/oreslang-app" || status=$?
+            expected=42; if [ "$case" = changed ]; then expected=1; fi
+            test "$status" = "$expected"
+          done
+          if bash scripts/publish-linux.sh ../fixtures/invalid.atto artifacts/borrow-invalid --structured; then exit 1; fi
+          test ! -e artifacts/borrow-invalid/linux-x64/oreslang-app
+          echo BORROW_RANGE_GUEST_PASS net_native_aot
