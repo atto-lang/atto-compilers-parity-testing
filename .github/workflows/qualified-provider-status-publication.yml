@@ -28,4 +28,25 @@ jobs:
           timeout 30s z3 -smt2 formal/qualified-provider-status-publication.smt2 > "$RUNNER_TEMP/status-actual"
           cat "$RUNNER_TEMP/status-actual"
           printf '%s\n' unsat unsat unsat unsat unsat unsat sat sat sat | diff - "$RUNNER_TEMP/status-actual"
+          # Mutate the actual definition, then replay every original obligation.
+          # The full ordered transcript must change exactly as expected.
+          model=formal/qualified-provider-status-publication.smt2
+          sed 's/(ite zero #b10 (ite overflow #b01 #b00))/(ite overflow #b01 #b00)/' "$model" > "$RUNNER_TEMP/no-zero.smt2"
+          sed 's/(ite zero #b10 (ite overflow #b01 #b00))/(ite zero #b10 #b00)/' "$model" > "$RUNNER_TEMP/no-overflow.smt2"
+          sed 's/(ite (= status #b00) quotient old)/quotient/' "$model" > "$RUNNER_TEMP/publish-on-error.smt2"
+          for mutation in no-zero no-overflow publish-on-error; do
+            if cmp -s "$model" "$RUNNER_TEMP/$mutation.smt2"; then
+              echo "Mutation did not change the model: $mutation" >&2
+              exit 1
+            fi
+            timeout 30s z3 -smt2 "$RUNNER_TEMP/$mutation.smt2" > "$RUNNER_TEMP/$mutation.actual"
+            cat "$RUNNER_TEMP/$mutation.actual"
+            case "$mutation" in
+              no-zero|no-overflow)
+                printf '%s\n' unsat sat unsat sat unsat unsat sat sat sat ;;
+              publish-on-error)
+                printf '%s\n' unsat unsat unsat unsat sat unsat sat sat sat ;;
+            esac | diff - "$RUNNER_TEMP/$mutation.actual"
+          done
+          echo QUALIFIED_PROVIDER_ACTUAL_MUTANTS_DETECTED
           echo QUALIFIED_PROVIDER_ABSTRACT_STATUS_PASS
