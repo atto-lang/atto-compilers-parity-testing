@@ -1,10 +1,10 @@
 name: Aggregate borrow-loan slot induction
 on:
   pull_request:
-    paths: ['formal/borrow-loan-slot-induction-v1.*', 'formal/borrow-loan-slot-refinement-v1.*', 'formal/borrow-generation-exhaustion-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
+    paths: ['formal/borrow-loan-slot-induction-v1.*', 'formal/borrow-loan-slot-refinement-v1.*', 'formal/borrow-generation-exhaustion-v1.*', 'formal/borrow-suspend-retire-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
   push:
     branches: [main]
-    paths: ['formal/borrow-loan-slot-induction-v1.*', 'formal/borrow-loan-slot-refinement-v1.*', 'formal/borrow-generation-exhaustion-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
+    paths: ['formal/borrow-loan-slot-induction-v1.*', 'formal/borrow-loan-slot-refinement-v1.*', 'formal/borrow-generation-exhaustion-v1.*', 'formal/borrow-suspend-retire-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,4 +34,6 @@ jobs:
           "$RUNNER_TEMP/loan-refinement"
           rustc --edition=2021 -D warnings formal/borrow-generation-exhaustion-v1.rs -o "$RUNNER_TEMP/generation-proof"
           "$RUNNER_TEMP/generation-proof"
+          rustc --edition=2021 -D warnings formal/borrow-suspend-retire-v1.rs -o "$RUNNER_TEMP/suspend-proof"
+          "$RUNNER_TEMP/suspend-proof"
           test -z "$(git status --porcelain)"
