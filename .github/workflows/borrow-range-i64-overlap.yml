@@ -1,0 +1,34 @@
+name: Borrow interval arithmetic
+on:
+  pull_request:
+    paths:
+      - formal/borrow-range-i64-overlap-v1.smt2
+      - .github/workflows/borrow-range-i64-overlap.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  interval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+      - name: Prove interval laws and detect inclusive upper bound
+        run: |
+          set -euo pipefail
+          model=formal/borrow-range-i64-overlap-v1.smt2
+          replay() {
+            timeout 30s z3 -smt2 "$1" > "$RUNNER_TEMP/results" 2> "$RUNNER_TEMP/errors"
+            test ! -s "$RUNNER_TEMP/errors"
+            shift
+            printf '%s\n' "$@" | diff -u - "$RUNNER_TEMP/results"
+          }
+          replay "$model" unsat unsat unsat unsat sat sat
+          sed 's/(< (- b a) x)/(<= (- b a) x)/' "$model" > "$RUNNER_TEMP/inclusive.smt2"
+          replay "$RUNNER_TEMP/inclusive.smt2" unsat unsat unsat sat unsat sat
