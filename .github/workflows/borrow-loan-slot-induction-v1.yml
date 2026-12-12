@@ -1,10 +1,10 @@
 name: Aggregate borrow-loan slot induction
 on:
   pull_request:
-    paths: ['formal/borrow-loan-slot-induction-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
+    paths: ['formal/borrow-loan-slot-induction-v1.*', 'formal/borrow-loan-slot-refinement-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
   push:
     branches: [main]
-    paths: ['formal/borrow-loan-slot-induction-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
+    paths: ['formal/borrow-loan-slot-induction-v1.*', 'formal/borrow-loan-slot-refinement-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,4 +30,6 @@ jobs:
           z3 --version
           rustc --edition=2021 -D warnings formal/borrow-loan-slot-induction-v1.rs -o "$RUNNER_TEMP/loan-proof"
           "$RUNNER_TEMP/loan-proof"
+          rustc --edition=2021 -D warnings formal/borrow-loan-slot-refinement-v1.rs -o "$RUNNER_TEMP/loan-refinement"
+          "$RUNNER_TEMP/loan-refinement"
           test -z "$(git status --porcelain)"
