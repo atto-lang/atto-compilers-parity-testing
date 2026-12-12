@@ -28,7 +28,16 @@ fn main() {
         let altered=MODEL.replacen(old,new,1);
         assert_ne!(altered,MODEL);
         let result=solve(&altered);
-        assert_eq!(result[index],"sat","mutation {name} escaped: {result:?}");
+        let expected: &[&str] = match name {
+            "capacity" | "writer-exclusion" => &["unsat","sat","unsat","unsat","unsat","unsat","unsat"],
+            "queue" => &["unsat","unsat","unsat","sat","unsat","unsat","unsat"],
+            "liveness" => &["unsat","sat","unsat","unsat","sat","unsat","unsat"],
+            "move-exclusion" => &["unsat","sat","unsat","unsat","unsat","sat","unsat"],
+            "release-underflow" => &["unsat","sat","unsat","unsat","sat","unsat","sat"],
+            _ => panic!("unknown mutation"),
+        };
+        assert_eq!(result,expected,"mutation transcript drift: {name}");
+        assert_eq!(result[index],"sat","mutation {name} escaped");
         println!("MUTATION_DETECTED {name} {result:?}");
     }
     println!("BORROW_LOAN_INDUCTION_ABSTRACT_PASS 7 obligations 6 actual mutants");

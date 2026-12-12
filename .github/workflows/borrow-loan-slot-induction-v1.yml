@@ -1,0 +1,33 @@
+name: Aggregate borrow-loan slot induction
+on:
+  pull_request:
+    paths: ['formal/borrow-loan-slot-induction-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
+  push:
+    branches: [main]
+    paths: ['formal/borrow-loan-slot-induction-v1.*', '.github/workflows/borrow-loan-slot-induction-v1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Execute induction and exact mutant transcripts
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git rev-parse HEAD^{tree}
+          test -z "$(git status --porcelain)"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          z3 --version
+          rustc --edition=2021 -D warnings formal/borrow-loan-slot-induction-v1.rs -o "$RUNNER_TEMP/loan-proof"
+          "$RUNNER_TEMP/loan-proof"
+          test -z "$(git status --porcelain)"
