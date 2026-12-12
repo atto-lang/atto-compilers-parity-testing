@@ -30,8 +30,8 @@ jobs:
             head: c15ccd62b9b218149ddc2d57dbdcb6935f320f1a
             tree: f302ac0f761575c407652b69c63aaa3e3bb980cc
           - kind: net
-            head: 31d594fcff167c58f1f9ccf2c99f98f8711d2b0c
-            tree: 19034e72ca31f9fbc4eec5108ee2a7bc2809f151
+            head: 323915228d0514352d7ddae716f6274537ca5f2b
+            tree: dc65c12f7b310eb12eb6d11f06f57dfb7f1e2b50
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -71,6 +71,7 @@ jobs:
           rustc --edition=2021 -D warnings parity/contracts/borrow-range-guest-v1/generate.rs -o "$RUNNER_TEMP/generate"
           "$RUNNER_TEMP/generate" shared/stdlib/core/borrow_ranges.atto fixtures
           sha256sum fixtures/*.atto
+          git -C parity rev-parse HEAD^{tree}
       - name: Build Rust to Wasm
         if: matrix.kind == 'rs'
         working-directory: compiler
