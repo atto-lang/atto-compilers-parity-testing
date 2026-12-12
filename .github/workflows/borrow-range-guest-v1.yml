@@ -168,10 +168,17 @@ jobs:
           cd compiler
           for case in positive changed; do
             bash scripts/publish-linux.sh "../fixtures/$case.atto" "artifacts/borrow-$case" --structured
-            status=0; timeout 15s "artifacts/borrow-$case/linux-x64/oreslang-app" || status=$?
             expected=42; if [ "$case" = changed ]; then expected=1; fi
-            test "$status" = "$expected"
+            timeout 15s "artifacts/borrow-$case/linux-x64/oreslang-app" > "$RUNNER_TEMP/$case.out" 2> "$RUNNER_TEMP/$case.err"
+            cat "$RUNNER_TEMP/$case.out"
+            printf '%s\n' "$expected" | diff -u - "$RUNNER_TEMP/$case.out"
+            test ! -s "$RUNNER_TEMP/$case.err"
           done
-          if bash scripts/publish-linux.sh ../fixtures/invalid.atto artifacts/borrow-invalid --structured; then exit 1; fi
-          test ! -e artifacts/borrow-invalid/linux-x64/oreslang-app
+          out="$RUNNER_TEMP/invalid.dll"
+          status=0
+          artifacts/compiler/linux-x64/oresnet compile-structured ../fixtures/invalid.atto --out "$out" > "$RUNNER_TEMP/deny.out" 2> "$RUNNER_TEMP/deny.err" || status=$?
+          test "$status" = 1
+          cat "$RUNNER_TEMP/deny.err"
+          test -s "$RUNNER_TEMP/deny.err"
+          test ! -e "$out"
           echo BORROW_RANGE_GUEST_PASS net_native_aot
