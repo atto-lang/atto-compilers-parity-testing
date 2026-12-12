@@ -1,0 +1,26 @@
+name: Strong edge epoch exhaustion (MODEL_ONLY)
+on:
+  pull_request:
+    paths: ['formal/strong-edge-epoch-exhaustion-v1.mjs', '.github/workflows/strong-edge-epoch-exhaustion-v1.yml']
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exact finite closure and defective controls
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test "$(git hash-object formal/strong-edge-epoch-exhaustion-v1.mjs)" = ff2be1dc422886185b25ded921d7e95b7da7be11
+          actual="$(node formal/strong-edge-epoch-exhaustion-v1.mjs)"
+          printf '%s\n' "$actual"
+          test "$actual" = '{"baseline":{"states":416,"transitions":1767,"commits":156,"stale":354,"exhausted":333},"wrap":{"witness":["validate(0,0,v0)","validate(1,0,v0)","commit(0,0,v0)","validate(0,1,v1)","commit(0,1,v1)","delete(0,v2)","validate(0,2,v3)","commit(0,2,v3)","commit(1,0,v0)"],"graph":7},"noBump":{"witness":["validate(0,0,v0)","commit(0,0,v0)","validate(0,1,v0)","validate(1,2,v0)","commit(0,1,v0)","commit(1,2,v0)"],"graph":7}}'
+          test -z "$(git status --porcelain)"
