@@ -30,8 +30,8 @@ jobs:
             head: c15ccd62b9b218149ddc2d57dbdcb6935f320f1a
             tree: f302ac0f761575c407652b69c63aaa3e3bb980cc
           - kind: net
-            head: 323915228d0514352d7ddae716f6274537ca5f2b
-            tree: dc65c12f7b310eb12eb6d11f06f57dfb7f1e2b50
+            head: d9da2cdabe84a8345357e2d3a772079509403d86
+            tree: 34ad2661daab1c78caa529306c42a58a8f9835f9
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

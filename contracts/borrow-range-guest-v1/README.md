@@ -13,3 +13,6 @@ The monolithic fixture exceeded Cranelift's existing 512-token/function and 16-r
 
 ## Additional execution host candidate
 The Worker adapter runs the exact rs-emitted bytes in the actual atto-source.wasm disposable Node worker, with bound digests, bounded memory and no host imports. It requires real execution and rejects digest mismatch. This is separate host qualification, not an eighth source compiler. No browser or Wasmtime claim.
+
+## Qualification and producer/host distinction
+Seven grouped guests passed [49010187077](https://github.com/atto-co/atto-ci/actions/runs/49010187077), with identical SHA256 across jobs: positive cec61d2a746a3a435044bd92587a8f2aa7cf4d591590afb83938b4b251a4a41f, changed 03fdbdabac52cfc1b4fd50d37b843e910f5466774bd8e55f34c0ec8e06f9d8ad, invalid 0d412f7bce0bef26a8b4e1b1af6dedfddd7644da8acd92038ccfdbc7d47e5a7a. The real Worker host denied the direct Rust producer artifact in [49014295321](https://github.com/atto-co/atto-ci/actions/runs/49014295321) because its memory contract is incompatible. The explicit expected-denial lane verifies that specific rejection plus independent digest mismatch and direct execution; it never reports host guest execution. The .NET pin advances to main d9da2cdabe84a8345357e2d3a772079509403d86 (includes the stronger typed operand fix), requiring fresh qualification. No private data transfer.
