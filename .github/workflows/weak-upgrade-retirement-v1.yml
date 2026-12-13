@@ -1,0 +1,26 @@
+name: Weak upgrade and retirement reference (MODEL_ONLY)
+on:
+  pull_request:
+    paths: ['formal/weak-upgrade-retirement-v1.mjs', '.github/workflows/weak-upgrade-retirement-v1.yml']
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Replay exact finite model and defective controls
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object formal/weak-upgrade-retirement-v1.mjs)" = 7ef37daeb19d24a8faa2f99e1334d78b55d680f1
+          actual="$(node formal/weak-upgrade-retirement-v1.mjs)"
+          printf '%s\n' "$actual"
+          test "$actual" = '{"states":103,"transitions":196,"upgraded":10,"denied":40,"retirements":32,"reuses":16,"detected":{"ignore-generation":"stale weak identity upgraded","resurrect":"liveness/ownership mismatch","early-dispose":"liveness/ownership mismatch"}}'
+          test -z "$(git status --porcelain)"

@@ -4,6 +4,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fs;
+use std::io::Read;
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
@@ -105,30 +106,70 @@ impl Drop for Work { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
 
 #[derive(Default, Debug, PartialEq, Eq)]
 struct Counts { cases: usize, executions: usize, rejections: usize, traps: usize, unsupported: usize }
-fn qualify(backend: &str, compiler: &Path, clang: &Path, cases: &[Case]) -> R<Counts> {
-    require(matches!(backend, "llvm" | "forge"), "unknown backend")?;
-    let forge = backend == "forge";
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Profile { Llvm, ForgeEight, ForgeFull, Cranelift }
+impl Profile {
+    fn parse(s: &str) -> R<Self> {
+        match s { "llvm" => Ok(Self::Llvm), "forge" => Ok(Self::ForgeEight),
+            "forge-full" => Ok(Self::ForgeFull), "cranelift" => Ok(Self::Cranelift), _ => Err("unknown backend/profile".into()) }
+    }
+    fn forge(self) -> bool { matches!(self, Self::ForgeEight | Self::ForgeFull) }
+    fn unsupported(self, case: &Case) -> bool { self == Self::ForgeEight && case.id == "max-arity" }
+    fn expected(self) -> Counts {
+        let unsupported = usize::from(self == Self::ForgeEight);
+        Counts { cases: 90, executions: (90 - 13 - unsupported) * 2,
+            rejections: 13, traps: 20, unsupported }
+    }
+}
+const CRANELIFT_HARNESS: &str = r#"#include <stdio.h>
+#include <stdint.h>
+#include <inttypes.h>
+extern int32_t oreslang_scalar_entry(int64_t,int64_t,int64_t,int64_t,int64_t*);
+int main(void) {
+    const int64_t sentinel = INT64_C(0x123456789abcdef);
+    int64_t value = sentinel;
+    int32_t status = oreslang_scalar_entry(0,0,0,0,&value);
+    if(status == 1 && value == sentinel) {
+        puts("trap:1");
+        return 0;
+    }
+    if(status != 0) return 2;
+    printf("%" PRId64 "\n", value);
+    return 0;
+}
+"#;
+fn cranelift_trap(out: &Output) -> bool {
+    out.status.success() && out.stdout == b"trap:1\n" && out.stderr.is_empty()
+}
+fn qualify(profile: Profile, compiler: &Path, clang: &Path, cases: &[Case]) -> R<Counts> {
+    let forge = profile.forge();
     require(cases.len() == 90 && cases.iter().filter(|c| c.want == "reject").count() == 13
         && cases.iter().filter(|c| c.want == "trap").count() == 10, "wrong corpus cardinality")?;
     require(cases.iter().any(|c| c.id == "max-arity" && c.want != "reject" && c.want != "trap"), "missing positive max-arity case")?;
     let compiler = io(compiler.canonicalize())?;
     let work = Work::new()?;
     let source = work.0.join("main.atto");
-    let artifact = work.0.join(if forge { "main.s" } else { "main.ll" });
+    let artifact = work.0.join(if forge { "main.s" } else if profile == Profile::Cranelift { "main.o" } else { "main.ll" });
     let harness = work.0.join("harness.c");
     let binary = work.0.join("guest");
-    let entry = if forge { "oresforge_entry" } else { "atto_metadata_entry" };
-    io(fs::write(&harness, format!("#include <stdio.h>\n#include <stdint.h>\n#include <inttypes.h>\nextern int64_t {entry}(void);\nint main(void){{printf(\"%\" PRId64 \"\\n\", {entry}());return 0;}}\n")))?;
+    if profile == Profile::Cranelift {
+        io(fs::write(&harness, CRANELIFT_HARNESS))?;
+    } else {
+        let entry = if forge { "oresforge_entry" } else { "atto_metadata_entry" };
+        io(fs::write(&harness, format!("#include <stdio.h>\n#include <stdint.h>\n#include <inttypes.h>\nextern int64_t {entry}(void);\nint main(void){{printf(\"%\" PRId64 \"\\n\", {entry}());return 0;}}\n")))?;
+    }
     let mut counts = Counts::default();
     for case in cases {
         io(fs::write(&source, &case.source))?;
         let compiled = if forge {
             run(&compiler, &[OsStr::new("emit-metadata-scalar-asm-v1"), OsStr::new("x86_64"), source.as_os_str()])?
+        } else if profile == Profile::Cranelift {
+            run(&compiler, &[OsStr::new("emit-metadata-scalar-object-v1"), source.as_os_str()])?
         } else {
             run(&compiler, &[OsStr::new("--experimental-metadata-scalar-v1"), source.as_os_str()])?
         };
         counts.cases += 1;
-        let unsupported = forge && case.id == "max-arity";
+        let unsupported = profile.unsupported(case);
         if case.want == "reject" || unsupported {
             require(reject(&compiled), &format!("{}: expected explicit rejection, got {}", case.id, compiled.status))?;
             if unsupported { counts.unsupported += 1; } else { counts.rejections += 1; }
@@ -143,7 +184,8 @@ fn qualify(backend: &str, compiler: &Path, clang: &Path, cases: &[Case]) -> R<Co
             ok(&linked, &format!("{} link {opt}", case.id))?;
             let out = run(&binary, &[])?;
             if case.want == "trap" {
-                require(trap(&out), &format!("{}: expected SIGILL/SIGTRAP with empty stdout, got {}", case.id, out.status))?;
+                require(if profile == Profile::Cranelift { cranelift_trap(&out) } else { trap(&out) },
+                    &format!("{}: expected exact backend-specific checked fault, got {}", case.id, out.status))?;
                 counts.traps += 1;
             } else {
                 ok(&out, &format!("{} guest {opt}", case.id))?;
@@ -152,18 +194,20 @@ fn qualify(backend: &str, compiler: &Path, clang: &Path, cases: &[Case]) -> R<Co
             counts.executions += 1;
         }
     }
-    require(counts == (Counts { cases: 90, executions: if forge { 152 } else { 154 },
-        rejections: 13, traps: 20, unsupported: usize::from(forge) }), "wrong final counts")?;
+    require(counts == profile.expected(), "wrong final counts")?;
     Ok(counts)
 }
 
 fn main_result() -> R<()> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     require(a.len() == 4 || (a.len() == 6 && a[4] == "--clang"),
-        "usage: metadata_native_differential llvm|forge COMPILER CORPUS SHA256 [--clang PATH]")?;
-    let data = io(fs::read(&a[2]))?;
+        "usage: metadata_native_differential llvm|forge|forge-full|cranelift COMPILER CORPUS SHA256 [--clang PATH]")?;
+    let profile = Profile::parse(&a[0])?;
+    // Bound allocation before validating the framing/digest.
+    let mut data = Vec::new();
+    io(io(fs::File::open(&a[2]))?.take(262145).read_to_end(&mut data))?;
     let cases = corpus(&data, &a[3])?;
-    let counts = qualify(&a[0], Path::new(&a[1]), Path::new(a.get(5).map(String::as_str).unwrap_or("clang")), &cases)?;
+    let counts = qualify(profile, Path::new(&a[1]), Path::new(a.get(5).map(String::as_str).unwrap_or("clang")), &cases)?;
     println!("METADATA_NATIVE_DIFFERENTIAL {}", json!({"backend": a[0], "cases": counts.cases,
         "executions": counts.executions, "rejections": counts.rejections, "traps": counts.traps,
         "unsupported": counts.unsupported}));
@@ -194,6 +238,44 @@ mod tests {
         for bad in [b"x\t01\tYQ==\n".as_slice(), b"x\t0\tYQ==\nx\t0\tYQ==\n",
             b"x\t0\tYQ==\r\n", b"x\t0\tYQ==", b"x\t0\tYQ==\textra\n", b"x\t9223372036854775808\tYQ==\n"] {
             assert!(parse(bad).is_err());
+        }
+    }
+    #[test]
+    fn full_arity_profile_requires_execution_not_rejection() {
+        let c = Case { id: "max-arity".into(), want: "1362".into(), source: vec![b'a'] };
+        let ordinary = Case { id: "other".into(), want: "42".into(), source: vec![b'a'] };
+        for name in ["llvm", "forge", "forge-full", "cranelift"] {
+            let p = Profile::parse(name).unwrap();
+            assert_eq!(p.forge(), matches!(name, "forge" | "forge-full"));
+            assert_eq!(p.unsupported(&c), name == "forge");
+            assert!(!p.unsupported(&ordinary));
+            assert_eq!(p.expected().executions, if name == "forge" { 152 } else { 154 });
+            assert_eq!(p.expected().unsupported, usize::from(name == "forge"));
+            assert_eq!(p.expected().rejections, 13);
+            assert_eq!(p.expected().traps, 20);
+        }
+        assert!(Profile::parse("auto").is_err());
+    }
+    #[test]
+    fn cranelift_harness_rejects_wrong_status_and_dirty_fault_output() {
+        let work = Work::new().unwrap();
+        let harness = work.0.join("harness.c");
+        let fixture = work.0.join("fixture.c");
+        let executable = work.0.join("guest");
+        fs::write(&harness, CRANELIFT_HARNESS).unwrap();
+        for (body, expected_trap, expected_stdout) in [
+            ("return 1;", true, "trap:1\n"),
+            ("*out=42;return 1;", false, ""),
+            ("return 2;", false, ""),
+            ("*out=42;return 0;", false, "42\n"),
+        ] {
+            fs::write(&fixture, format!("#include <stdint.h>\nint32_t oreslang_scalar_entry(int64_t a,int64_t b,int64_t c,int64_t d,int64_t*out){{{body}}}\n")).unwrap();
+            let compiled = run(Path::new("clang"), &[harness.as_os_str(),fixture.as_os_str(),OsStr::new("-o"),executable.as_os_str()]).unwrap();
+            assert!(compiled.status.success());
+            let out = run(&executable,&[]).unwrap();
+            assert_eq!(cranelift_trap(&out), expected_trap);
+            assert_eq!(out.stdout, expected_stdout.as_bytes());
+            assert_eq!(out.status.success(), !expected_stdout.is_empty());
         }
     }
     #[test]
