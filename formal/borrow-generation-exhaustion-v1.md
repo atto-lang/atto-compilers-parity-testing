@@ -1,0 +1,2 @@
+# Bounded generation exhaustion
+Reference single-slot serialized finite-u64 identity transition. A slot with its final generation may still be occupied; release or trusted cancellation retires that slot permanently. No wrap, no stale/foreign release, no occupied overwrite. The model assumes authentic owner equality and cancellation authority; no runtime, concurrency, scheduler or production compiler refinement is established. Seven obligations, four event witnesses, six definition mutants. Candidate design, not new normative language semantics.
