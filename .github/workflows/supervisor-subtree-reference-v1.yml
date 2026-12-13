@@ -1,0 +1,54 @@
+name: Supervisor subtree finite differential (HOST_REFERENCE_ONLY)
+# A stacked-base integration can change only inherited paths; qualify every PR head.
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Verify source-local revision and exact input blobs
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_ID: ${{ github.event.pull_request.head.repo.id }}
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          test "$HEAD_ID" = "$REPO_ID"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          test -z "$(git status --porcelain)"
+          test "$(git hash-object --no-filters src/bin/supervisor_subtree_reference.rs)" = 728392c190a755b393a48ef871e38c861afa43b3
+          test "$(git hash-object --no-filters contracts/supervisor-subtree-reference-v1/reference.c)" = fb8265b2e77cda1da3cfc4219fceac77277d6b26
+          test "$(git hash-object --no-filters contracts/supervisor-subtree-reference-v1/Reference.java)" = 7e487762e2fcca81e32287467f74bca0a96ae829
+          test "$(git hash-object --no-filters contracts/supervisor-subtree-reference-v1/reference.mjs)" = bf8af1c485b841ebdf3c4dc40bade7f5e326406e
+      - name: Install native and Wasm compiler prerequisites
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang lld gcc libclang-rt-dev
+          gcc --version
+          clang --version
+          javac -version
+          node --version
+      - name: Install pinned Rust validation toolchain
+        run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Execute all host differential and mutation cases
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/supervisor-subtree-reference-target"
+          cargo +1.88.0 test --locked --bin supervisor_subtree_reference
+          cargo +1.88.0 build --locked --bin supervisor_subtree_reference
+          timeout 360s "$CARGO_TARGET_DIR/debug/supervisor_subtree_reference" > "$RUNNER_TEMP/supervisor-subtree-receipt.json"
+          cat "$RUNNER_TEMP/supervisor-subtree-receipt.json"
+          git status --porcelain --untracked-files=all
+          test -z "$(git status --porcelain --untracked-files=all)"
