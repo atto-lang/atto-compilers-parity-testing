@@ -1,0 +1,50 @@
+; Integer abstraction of page-rounded PT_LOAD intervals and sweep step.
+; Not a kernel-loader, relocation, or dynamic-memory permissions proof.
+; Expected: UNSAT x4, SAT x2.
+(set-logic QF_LIA)
+(declare-const a Int)
+(declare-const b Int)
+(declare-const c Int)
+(declare-const d Int)
+(declare-const p Int)
+(declare-const e Int)
+(declare-const f Int)
+(define-fun lo ((x Int)) Int (div x 4096))
+(define-fun hi ((x Int)) Int (div (+ x 4095) 4096))
+(define-fun valid () Bool (and (<= 0 a) (< a b) (<= 0 c) (< c d)))
+(define-fun page-overlap () Bool (and (< (lo a) (hi d)) (< (lo c) (hi b))))
+; A byte in a segment always lies inside its rounded page interval.
+(push)
+(assert (and valid (<= a p) (< p b)))
+(assert (or (< (lo p) (lo a)) (>= (lo p) (hi b))))
+(check-sat)
+(pop)
+; Sorted starts: earlier end > later start iff intervals overlap.
+(push)
+(assert (and valid (<= (lo a) (lo c))))
+(assert (not (= page-overlap (< (lo c) (hi b)))))
+(check-sat)
+(pop)
+; Max prior endpoint is sufficient for two prior intervals with sorted starts.
+(push)
+(assert (and (<= 0 a) (< a b) (<= a c) (< c d) (<= c e) (< e f)))
+(assert (not (= (< e (ite (> b d) b d)) (or (< e b) (< e d)))))
+(check-sat)
+(pop)
+; Touching rounded page intervals are disjoint.
+(push)
+(assert (and valid (= (hi b) (lo c))))
+(assert page-overlap)
+(check-sat)
+(pop)
+; Mutation: checking raw byte overlap alone misses shared pages.
+(push)
+(assert (and valid (<= b c) page-overlap))
+(check-sat)
+(pop)
+; Mutation: storing latest rather than greatest prior endpoint misses nesting.
+(push)
+(assert (and (<= 0 a) (< a b) (<= a c) (< c d) (<= c e) (< e f)))
+(assert (and (<= d e) (< e b)))
+(check-sat)
+(pop)

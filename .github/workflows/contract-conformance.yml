@@ -42,6 +42,23 @@ jobs:
       - name: Execute finite independent-event trace model when present
         if: hashFiles('research/2026-12/trace-independent-events.mjs') != ''
         run: node research/2026-12/trace-independent-events.mjs
+      - name: Execute compiler driver identity and synthetic native adapter cache regressions when present
+        if: hashFiles('fixtures/package-namespace-v3/adapters/cranelift/driver-identity.test.mjs') != ''
+        run: node --test fixtures/package-namespace-v3/adapters/cranelift/driver-identity.test.mjs fixtures/package-namespace-v3/adapters/cranelift/driver-cache.test.mjs
+      - name: Execute ELF arithmetic proofs and mutation controls
+        if: hashFiles('fixtures/package-namespace-v3/adapters/cranelift/elf-table-bounds.smt2') != ''
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+          cd fixtures/package-namespace-v3/adapters/cranelift
+          for spec in elf-table-bounds:4:3 elf-load-bounds:4:4 elf-page-wx:4:2; do
+            IFS=: read -r name unsats sats <<< "$spec"
+            { for ((i=0;i<unsats;i++)); do echo unsat; done; for ((i=0;i<sats;i++)); do echo sat; done; } > /tmp/elf-expected
+            z3 -smt2 "$name.smt2" | tee /tmp/elf-observed
+            diff -u /tmp/elf-expected /tmp/elf-observed
+          done
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: ./node_modules/.bin/tsp compile contracts/v1/conformance-evidence.tsp --no-emit
       - run: cargo install --locked --version 1.262.0 wasm-tools

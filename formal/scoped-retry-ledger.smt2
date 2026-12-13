@@ -1,0 +1,47 @@
+; Serialized slot reuse, abstract logical charges only. No physical memory claim.
+; The trusted ledger supplies peer usage and a monotonically increasing slot epoch.
+; A canceled lease is already drained before retry. Receipt identity is authentic.
+(set-logic QF_LIA)
+(declare-const cap Int)
+(declare-const peer Int)
+(declare-const req Int)
+(declare-const old Int)
+(declare-const epoch Int)
+(define-fun limit () Int 18446744073709551615)
+(assert (<= 0 peer cap limit))
+(assert (<= 0 req limit))
+(assert (<= 0 old epoch limit))
+(define-fun allow () Bool (and (< epoch limit) (<= req (- cap peer))))
+(define-fun next () Int (ite allow (+ epoch 1) epoch))
+(define-fun used () Int (ite allow (+ peer req) peer))
+(define-fun release ((ticket Int)) Bool (and allow (= ticket next)))
+(define-fun after ((ticket Int)) Int (ite (release ticket) (- used req) used))
+; Capacity, finite epoch and no drift on refusal.
+(push)
+(assert (or (> used cap) (< used peer) (> next limit) (and (not allow) (or (distinct used peer) (distinct next epoch)))))
+(check-sat)
+(pop)
+; Old receipts cannot settle even a zero-byte reservation.
+(push)
+(assert (or (release old) (distinct (after old) used)))
+(check-sat)
+(pop)
+; A valid retry can release exactly its own logical charge.
+(push)
+(assert (and allow (or (not (release next)) (distinct (after next) peer))))
+(check-sat)
+(pop)
+; With capacity available, only exhaustion can deny.
+(push)
+(assert (and (<= (+ peer req) cap) (not allow) (< epoch limit)))
+(check-sat)
+(pop)
+; Non-vacuity: zero-byte at full capacity and last representable epoch.
+(push)
+(assert (and allow (= cap peer) (= next limit)))
+(check-sat)
+(pop)
+(push)
+(assert (and allow (= peer 8) (= req 248) (= cap 256) (= old epoch)))
+(check-sat)
+(pop)
