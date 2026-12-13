@@ -1,0 +1,26 @@
+name: Quiescent ownership epoch rebase (MODEL_ONLY)
+on:
+  pull_request:
+    paths: ['formal/quiescent-epoch-rebase-v1.mjs', '.github/workflows/quiescent-epoch-rebase-v1.yml']
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exact reference and mutation replay
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test "$(git hash-object formal/quiescent-epoch-rebase-v1.mjs)" = cc9e6d562dfa45c85d288ccce89bec648ce0a1c2
+          actual="$(node formal/quiescent-epoch-rebase-v1.mjs)"
+          printf '%s\n' "$actual"
+          test "$actual" = '{"baseline":{"states":230,"transitions":943,"reset":4,"blocked":126,"stale":192,"commits":96},"mutant":{"witness":["validate 0 0 @0","validate 1 1 @0","commit 0 @0","validate 0 2 @1","commit 0 @1","reset","commit 1 @0"]}}'
+          test -z "$(git status --porcelain)"

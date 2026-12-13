@@ -1,0 +1,33 @@
+name: Cancellation cleanup rank
+on:
+  pull_request:
+    paths: ['formal/cleanup-ack-rank.smt2','.github/workflows/cleanup-ack-rank.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Prove cleanup accounting and detect four mutants
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y z3
+          replay() {
+            sed "$1" formal/cleanup-ack-rank.smt2 > "$RUNNER_TEMP/model.smt2"
+            shift
+            timeout 30s z3 -smt2 "$RUNNER_TEMP/model.smt2" > "$RUNNER_TEMP/result" 2> "$RUNNER_TEMP/errors"
+            test ! -s "$RUNNER_TEMP/errors"
+            printf '%s\n' "$@" | diff -u - "$RUNNER_TEMP/result"
+          }
+          replay '' unsat unsat unsat unsat sat sat sat
+          replay 's/(= receipt pending)/(> pending 0)/' unsat unsat sat unsat sat sat sat
+          replay 's/(ite ack 0 pending)/(ite (or ack (= cmd 0)) 0 pending)/' sat sat unsat unsat sat sat sat
+          replay 's/(= live 0) (= pending 0)/(= live 0)/' sat sat unsat sat sat sat sat
+          replay 's/(- live 1)/live/' sat unsat unsat unsat sat sat sat
