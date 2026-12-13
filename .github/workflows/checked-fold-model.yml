@@ -1,0 +1,31 @@
+name: Checked scalar fold and guarded overflow (MODEL_ONLY)
+on:
+  pull_request:
+    paths:
+      - 'formal/research-checked-fold-validation-v1.mjs'
+      - 'formal/research-guarded-overflow-i64.smt2'
+      - '.github/workflows/checked-fold-model.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Execute bounded checked fold and exact ordered SMT transcript
+        run: |
+          set -euo pipefail
+          test "$(git hash-object formal/research-checked-fold-validation-v1.mjs)" = f085fb2e0d949e50f8d5d62667c5dbe0003735f7
+          test "$(git hash-object formal/research-guarded-overflow-i64.smt2)" = c1815d0d14a2ca5f2298ca3f03ea0501994576c0
+          node formal/research-checked-fold-validation-v1.mjs | grep -Fx 'host model assertions passed'
+          sudo apt-get update -qq
+          sudo apt-get install -y z3
+          timeout 120 z3 -smt2 formal/research-guarded-overflow-i64.smt2 > "$RUNNER_TEMP/actual" 2> "$RUNNER_TEMP/stderr"
+          test ! -s "$RUNNER_TEMP/stderr"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat sat > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+          cat "$RUNNER_TEMP/actual"
