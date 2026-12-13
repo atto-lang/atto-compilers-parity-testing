@@ -1,0 +1,37 @@
+name: Incremental publication and named binding models (MODEL_ONLY)
+on:
+  pull_request:
+    paths:
+      - 'fixtures/native-incremental-publication/*.smt2'
+      - '.github/workflows/native-publication-models.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Check exact abstract models and ordered proof transcripts
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y z3
+          test "$(git hash-object fixtures/native-incremental-publication/publication-equivalence.smt2)" = 029ed4ec543c5e5fff8ff5203266bf954b68eeab
+          test "$(git hash-object fixtures/native-incremental-publication/typed-binding-equivalence.smt2)" = a3ee5553fabce2fc9700cb2401ac6c3e193e879d
+          test "$(git hash-object fixtures/native-incremental-publication/formal-lazy-binding-v2.smt2)" = 6036087a2ec3abdb1536754f43efe7c110724b1f
+          printf '%s\n' unsat unsat unsat unsat unsat sat sat > "$RUNNER_TEMP/expected"
+          for model in publication-equivalence typed-binding-equivalence; do
+            timeout 60 z3 "fixtures/native-incremental-publication/$model.smt2" > "$RUNNER_TEMP/$model" 2> "$RUNNER_TEMP/stderr"
+            test ! -s "$RUNNER_TEMP/stderr"
+            diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/$model"
+            cat "$RUNNER_TEMP/$model"
+          done
+          printf '%s\n' unsat sat unsat unsat unsat sat unsat > "$RUNNER_TEMP/expected"
+          timeout 60 z3 fixtures/native-incremental-publication/formal-lazy-binding-v2.smt2 > "$RUNNER_TEMP/lazy" 2> "$RUNNER_TEMP/stderr"
+          test ! -s "$RUNNER_TEMP/stderr"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/lazy"
+          cat "$RUNNER_TEMP/lazy"
