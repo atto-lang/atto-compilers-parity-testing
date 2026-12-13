@@ -1,0 +1,33 @@
+name: Scoped retry ledger
+on:
+  pull_request:
+    paths: ['formal/scoped-retry-ledger.smt2','.github/workflows/scoped-retry-ledger.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Prove retry accounting and detect four mutants
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y z3
+          replay() {
+            sed "$1" formal/scoped-retry-ledger.smt2 > "$RUNNER_TEMP/model.smt2"
+            shift
+            timeout 30s z3 -smt2 "$RUNNER_TEMP/model.smt2" > "$RUNNER_TEMP/result" 2> "$RUNNER_TEMP/errors"
+            test ! -s "$RUNNER_TEMP/errors"
+            printf '%s\n' "$@" | diff -u - "$RUNNER_TEMP/result"
+          }
+          replay '' unsat unsat unsat unsat sat sat
+          replay 's/(= ticket next)/(= ticket epoch)/' unsat sat sat unsat sat sat
+          replay 's/(< epoch limit)/(<= epoch limit)/' sat unsat unsat unsat sat sat
+          replay 's/(- used req)/0/' unsat unsat sat unsat sat sat
+          replay 's/(<= req (- cap peer))/(<= req cap)/' sat unsat unsat unsat sat sat

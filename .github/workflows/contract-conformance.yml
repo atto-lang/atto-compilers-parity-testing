@@ -39,12 +39,61 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Execute independent native bundle binding references (not guest execution)
+        working-directory: contracts/parity/native-bundle-binding-v1
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          java -version
+          expected=27a3406378463817af65b05f6803841eb6dacfcfdd6bb1cf27f98763b2ed2c2b
+          node --test bundle-binding-v1.test.mjs | tee "$RUNNER_TEMP/native-binding-node.txt"
+          grep -F "bindings=4096; rejected mutations=20480; aggregate=$expected" "$RUNNER_TEMP/native-binding-node.txt"
+          grep -Fx '# tests 2' "$RUNNER_TEMP/native-binding-node.txt"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/native-binding-node.txt"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/native-binding-node.txt"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/native-binding-node.txt"
+          result="$(java BindingOracle.java)"
+          printf '%s\n' "$result"
+          test "$result" = "bindings=4096; aggregate=$expected"
+          echo 'NATIVE_BUNDLE_BINDING_REFERENCE_ONLY=PASS; COMPILED_GUEST=NOT_EXECUTED'
+      - name: Execute finite independent-event trace model when present
+        if: hashFiles('research/2026-12/trace-independent-events.mjs') != ''
+        run: node research/2026-12/trace-independent-events.mjs
+      - name: Execute compiler driver identity and synthetic native adapter cache regressions when present
+        if: hashFiles('fixtures/package-namespace-v3/adapters/cranelift/driver-identity.test.mjs') != ''
+        run: node --test fixtures/package-namespace-v3/adapters/cranelift/driver-identity.test.mjs fixtures/package-namespace-v3/adapters/cranelift/driver-cache.test.mjs
+      - name: Execute ELF arithmetic proofs and mutation controls
+        if: hashFiles('fixtures/package-namespace-v3/adapters/cranelift/elf-table-bounds.smt2') != ''
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+          cd fixtures/package-namespace-v3/adapters/cranelift
+          for spec in elf-table-bounds:4:3 elf-load-bounds:4:4 elf-page-wx:4:2; do
+            IFS=: read -r name unsats sats <<< "$spec"
+            { for ((i=0;i<unsats;i++)); do echo unsat; done; for ((i=0;i<sats;i++)); do echo sat; done; } > /tmp/elf-expected
+            z3 -smt2 "$name.smt2" | tee /tmp/elf-observed
+            diff -u /tmp/elf-expected /tmp/elf-observed
+          done
       - name: Research host model and pinned evidence inventory (not guest parity)
         run: node scripts/check-research-wave2.mjs --self-test
       - name: Validate shared lazy division corpus and negative controls (host only)
         run: node scripts/check-research-lazy-division.mjs
       - name: Check proof inventory and negative controls (not solver replay)
         run: node scripts/replay-research-smt.mjs --self-test
+      - name: Replay checked-i64 guarded overflow model (abstract solver only)
+        run: |
+          set -euo pipefail
+          if ! command -v z3 >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y z3; fi
+          z3 --version
+          test "$(git hash-object formal/research-guarded-overflow-i64.smt2)" = c1815d0d14a2ca5f2298ca3f03ea0501994576c0
+          { for ((i=0;i<8;i++)); do echo unsat; done; for ((i=0;i<5;i++)); do echo sat; done; } > "$RUNNER_TEMP/guarded-expected"
+          timeout 120 z3 -smt2 formal/research-guarded-overflow-i64.smt2 > "$RUNNER_TEMP/guarded-actual" 2> "$RUNNER_TEMP/guarded-stderr"
+          test ! -s "$RUNNER_TEMP/guarded-stderr"
+          diff -u "$RUNNER_TEMP/guarded-expected" "$RUNNER_TEMP/guarded-actual"
+          cat "$RUNNER_TEMP/guarded-actual"
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: ./node_modules/.bin/tsp compile contracts/v1/conformance-evidence.tsp --no-emit
       - run: cargo install --locked --version 1.262.0 wasm-tools
