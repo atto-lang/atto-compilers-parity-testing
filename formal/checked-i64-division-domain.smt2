@@ -1,0 +1,48 @@
+; Linear integer abstraction of truncating signed i64 division.
+; For nonzero b, the actual quotient magnitude satisfies these bounds.
+; The abstraction may admit extra quotients but includes every real quotient.
+(set-logic QF_LIA)
+(declare-fun a () Int)
+(declare-fun b () Int)
+(declare-fun mag () Int)
+(define-fun lo () Int (- 9223372036854775808))
+(define-fun hi () Int 9223372036854775807)
+(define-fun abs ((x Int)) Int (ite (< x 0) (- x) x))
+(assert (and (<= lo a) (<= a hi) (<= lo b) (<= b hi)))
+(assert (>= mag 0))
+(assert (=> (distinct b 0) (<= mag (abs a))))
+(assert (=> (= (abs b) 1) (= mag (abs a))))
+(assert (=> (>= (abs b) 2) (<= (* 2 mag) (abs a))))
+(define-fun q () Int (ite (distinct (< a 0) (< b 0)) (- mag) mag))
+(define-fun overflow-ref () Bool (and (distinct b 0) (or (< q lo) (> q hi))))
+(define-fun overflow-guard () Bool (and (= a lo) (= b (- 1))))
+(define-fun zero-guard () Bool (= b 0))
+; The exceptional overflow guard is exact even over this superset.
+(push)
+(assert (distinct overflow-ref overflow-guard))
+(check-sat)
+(pop)
+; Overflow and a zero divisor are disjoint.
+(push)
+(assert (and zero-guard overflow-guard))
+(check-sat)
+(pop)
+; All nonexceptional quotients are representable.
+(push)
+(assert (and (not zero-guard) (not overflow-guard) (or (< q lo) (> q hi))))
+(check-sat)
+(pop)
+; Negative controls: missing overflow guard, conflated zero error,
+; and rejection of MIN divided by positive one.
+(push)
+(assert overflow-ref)
+(check-sat)
+(pop)
+(push)
+(assert (distinct overflow-ref (or overflow-guard zero-guard)))
+(check-sat)
+(pop)
+(push)
+(assert (distinct overflow-ref (and (= a lo) (= (abs b) 1))))
+(check-sat)
+(pop)

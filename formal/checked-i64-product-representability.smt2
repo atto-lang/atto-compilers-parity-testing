@@ -1,0 +1,35 @@
+; Full-width representability theorem for exact signed i128 products.
+; Two signed i64 operands have magnitudes <= 2^63, so their exact
+; mathematical product has magnitude <= 2^126 and fits signed i128.
+; Prove the guard on ALL i128 words, not just products.
+(set-logic QF_BV)
+(declare-fun p () (_ BitVec 128))
+(define-fun low () (_ BitVec 64) ((_ extract 63 0) p))
+(define-fun high () (_ BitVec 64) ((_ extract 127 64) p))
+(define-fun lo () (_ BitVec 128) #xffffffffffffffff8000000000000000)
+(define-fun hi () (_ BitVec 128) #x00000000000000007fffffffffffffff)
+(define-fun overflow-ref () Bool (or (bvslt p lo) (bvsgt p hi)))
+(define-fun required-high () (_ BitVec 64) (ite (= ((_ extract 63 63) low) #b1) #xffffffffffffffff #x0000000000000000))
+(define-fun overflow-guard () Bool (distinct high required-high))
+(push)
+(assert (distinct overflow-ref overflow-guard))
+(check-sat)
+(pop)
+(push)
+(assert (distinct overflow-ref (distinct p ((_ sign_extend 64) low))))
+(check-sat)
+(pop)
+; Defective guards: wrap unconditionally; require high=0 even for negatives;
+; accept any sign-filled high half without matching the low half sign.
+(push)
+(assert overflow-ref)
+(check-sat)
+(pop)
+(push)
+(assert (distinct overflow-ref (distinct high #x0000000000000000)))
+(check-sat)
+(pop)
+(push)
+(assert (distinct overflow-ref (and (distinct high #x0000000000000000) (distinct high #xffffffffffffffff))))
+(check-sat)
+(pop)
