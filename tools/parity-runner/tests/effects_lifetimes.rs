@@ -50,12 +50,17 @@ fn effects_and_lifetimes_are_exact_blob_candidates_not_guest_passes() {
         assert_eq!(mirror["id"], id);
         assert_eq!(case["status"], "AUTHORED_NOT_EXECUTED");
         let path = case["path"].as_str().unwrap();
-        assert_eq!(path, format!("contracts/attolang-effects-lifetimes-v1/fixtures/{id}.atto"));
+        assert_eq!(
+            path,
+            format!("contracts/attolang-effects-lifetimes-v1/fixtures/{id}.atto")
+        );
         assert_eq!(mirror["path"], path);
         let bytes = fs::read(root.join(path)).expect("fixture");
         assert_eq!(git_blob(&bytes), mirror["git_blob_sha"].as_str().unwrap());
         assert!(bytes.ends_with(b"\n"));
-        assert!(bytes.windows(b"rt borrow owner".len()).any(|part| part == b"rt borrow owner"));
+        assert!(bytes
+            .windows(b"rt borrow owner".len())
+            .any(|part| part == b"rt borrow owner"));
         match case["kind"].as_str().unwrap() {
             "compile_and_execute" => {
                 assert_eq!(case["expected_exit"], 42);
@@ -76,9 +81,11 @@ fn effects_and_lifetimes_are_exact_blob_candidates_not_guest_passes() {
 #[test]
 fn one_byte_mutation_breaks_git_blob_identity() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let source = fs::read(root.join(
-        "contracts/attolang-effects-lifetimes-v1/fixtures/move-while-borrowed-reject.atto"
-    )).unwrap();
+    let source =
+        fs::read(root.join(
+            "contracts/attolang-effects-lifetimes-v1/fixtures/move-while-borrowed-reject.atto",
+        ))
+        .unwrap();
     let mut mutated = source.clone();
     mutated.push(b'!');
     assert_ne!(git_blob(&source), git_blob(&mutated));
