@@ -16,12 +16,29 @@ const pin=s=>hash([...s].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([p,t])=>p+'\n'+has
 const baseline=pin(files);
 const args=(name,source=files,manifest=read(name+'/.ores.pkg.toml'),consumer=read(name+'/src/main.ores'))=>({consumer,consumerManifest:manifest,providerManifest:pm,sources:source});
 const repin=(name,source,consumer)=>args(name,source,read(name+'/.ores.pkg.toml').replace(baseline,pin(source)),consumer);
+// Reject noncanonical output rather than trimming away observable differences.
+function exactGuestLines(stdout,stderr){
+ assert.equal(stderr,'','unexpected guest stderr');
+ assert.match(stdout,/^(?:-?(?:0|[1-9][0-9]*)\n)+$/,'noncanonical guest stdout');
+ const lines=stdout.slice(0,-1).split('\n');
+ for(const line of lines){
+  const value=BigInt(line);
+  assert.ok(value>=-(1n<<63n)&&value<=(1n<<63n)-1n,'outside signed i64');
+  assert.equal(value.toString(),line,'noncanonical integer');
+ }
+ return lines;
+}
+test('guest observation rejects whitespace, missing newline, extra output and out-of-range integers',()=>{
+ assert.deepEqual(exactGuestLines('0\n-9223372036854775808\n9223372036854775807\n',''),['0','-9223372036854775808','9223372036854775807']);
+ for(const bad of ['','42',' 42\n','42 \n','42\r\n','42\n\n','+42\n','042\n','-0\n','9223372036854775808\n','-9223372036854775809\n','42\nnoise\n'])assert.throws(()=>exactGuestLines(bad,''));
+ assert.throws(()=>exactGuestLines('42\n','unexpected diagnostic'));
+});
 const guest=async artifact=>{
  const d=mkdtempSync(join(tmpdir(),'llvm-v3-guest-'));
  try{
   const path=join(d,'guest');writeFileSync(path,Buffer.from(artifact.code,'base64'),{mode:0o700});
   const p=spawnSync(path,[],{encoding:'utf8',timeout:5000});
-  assert.equal(p.status,0,String(p.error??p.stderr));return p.stdout.trim().split('\n');
+  assert.equal(p.status,0,String(p.error??p.stderr));return exactGuestLines(p.stdout,p.stderr);
  }finally{rmSync(d,{recursive:true,force:true})}
 };
 const counts=x=>[x.classified,x.classificationReused,x.compiled,x.artifactReused,x.relinked];
