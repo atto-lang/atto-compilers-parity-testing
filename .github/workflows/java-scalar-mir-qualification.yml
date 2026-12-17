@@ -1,0 +1,201 @@
+name: Java scalar compiler public-runner qualification
+on:
+  pull_request:
+    paths: ['.github/workflows/java-scalar-mir-qualification.yml']
+permissions: {}
+jobs:
+  runner_probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: 'printf "PUBLIC_RUNNER_PROBE_PASS\\n"'
+  parent:
+    needs: runner_probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - name: Verify immutable public source
+        working-directory: .
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          git init source
+          git -C source -c credential.helper= -c http.extraHeader= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.java.git 85acb0030bd43d3b9eed815392b63dca611d6e01
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = 85acb0030bd43d3b9eed815392b63dca611d6e01
+          test "$(git -C source rev-parse 'HEAD^{tree}')" = a090e995fbb5e5a857b34c210248f653367fb2c3
+          test -z "$(git -C source status --porcelain --untracked-files=all)"
+          git -C source log -1 --format='SOURCE_HEAD_TREE %H %T'
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with:
+          version: '25.3'
+          java-version: '25'
+          distribution: graalvm
+      - name: Compile and execute actual C guest artifacts
+        env:
+          EXPECTED_HEAD: 85acb0030bd43d3b9eed815392b63dca611d6e01
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          test "$(git hash-object src/main/java/dev/oreslang/compiler/LinkedScalarGuestC.java)" = 0e9b5517ec6dfd5c3db82a31e64d4860222f4966
+          test "$(git hash-object src/test/java/dev/oreslang/LinkedScalarGuestCTest.java)" = 47bb5f9aff8de9eccf9fd8a756e7483eac8c423c
+          test "$(git hash-object src/main/java/dev/oreslang/types/TypeChecker.java)" = 27755ca58e245b7f5a6aaa170de2e93e10a024da
+          test "$(git hash-object src/test/java/dev/oreslang/LinkedScalarRuntimeInputTest.java)" = fd617050cbf0a01c681b8dd2727e7684b8bac868
+          test "$(git hash-object src/main/java/dev/oreslang/compiler/LinkedScalarMir.java)" = 736587198eff6113649da173b2dc033d6fa2b3d8
+          test "$(git hash-object src/test/java/dev/oreslang/compiler/LinkedScalarMirTest.java)" = c6429ad3fb79ebc8aad7636e2d3cd9195918162f
+          gcc --version
+          clang --version
+          mvn -B -ntp -DfailIfNoTests=true '-Dtest=LinkedScalarMirTest,LinkedScalarRuntimeInputTest,LinkedScalarGuestCTest,StrictAttoLinkedGraphTest,StrictAttoNumericReturnTest' test | tee "$RUNNER_TEMP/guest.log"
+          grep -F 'Tests run: 29, Failures: 0, Errors: 0, Skipped: 0' "$RUNNER_TEMP/guest.log"
+          grep -E '^LINKED_SCALAR_RUNTIME_INPUT_PASS toolchain=gcc accepted=[0-9]+ rejected=[0-9]+ total=5824$' "$RUNNER_TEMP/guest.log"
+          grep -E '^LINKED_SCALAR_RUNTIME_INPUT_PASS toolchain=clang accepted=[0-9]+ rejected=[0-9]+ total=5824$' "$RUNNER_TEMP/guest.log"
+      - name: Verify unchanged source
+        if: always()
+        env:
+          EXPECTED_HEAD: 85acb0030bd43d3b9eed815392b63dca611d6e01
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git diff --exit-code HEAD --
+          test "$(git rev-parse 'HEAD^{tree}')" = a090e995fbb5e5a857b34c210248f653367fb2c3
+          git log -1 --format='EXECUTED_SOURCE_HEAD_TREE %H %T'
+  child:
+    needs: runner_probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - name: Verify immutable public source
+        working-directory: .
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          git init source
+          git -C source -c credential.helper= -c http.extraHeader= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.java.git 9174c5ffdd6db747980ca460f0e1c1f1d7c97ba4
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = 9174c5ffdd6db747980ca460f0e1c1f1d7c97ba4
+          test "$(git -C source rev-parse 'HEAD^{tree}')" = c0d7622980f908ec7d0d0b23e345f3a93ab2e4e0
+          test -z "$(git -C source status --porcelain --untracked-files=all)"
+          git -C source log -1 --format='SOURCE_HEAD_TREE %H %T'
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with:
+          version: '25.3'
+          java-version: '25'
+          distribution: graalvm
+      - name: Compile and execute actual C guest artifacts
+        env:
+          EXPECTED_HEAD: 9174c5ffdd6db747980ca460f0e1c1f1d7c97ba4
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          test "$(git hash-object src/main/java/dev/oreslang/compiler/LinkedScalarGuestC.java)" = 7a8f1a1edbce1ec106a8e9012fa547d9b958375a
+          test "$(git hash-object src/test/java/dev/oreslang/LinkedScalarGuestCTest.java)" = a23a41cb915ad67d0ca7c92c56a6793b289f1505
+          test "$(git hash-object src/main/java/dev/oreslang/types/TypeChecker.java)" = 27755ca58e245b7f5a6aaa170de2e93e10a024da
+          test "$(git hash-object src/test/java/dev/oreslang/LinkedScalarRuntimeInputTest.java)" = fd617050cbf0a01c681b8dd2727e7684b8bac868
+          test "$(git hash-object src/main/java/dev/oreslang/compiler/LinkedScalarMir.java)" = d8481f724ab53e99e60af35984ad3e5f5d0d9144
+          test "$(git hash-object src/test/java/dev/oreslang/compiler/LinkedScalarMirTest.java)" = c6429ad3fb79ebc8aad7636e2d3cd9195918162f
+          gcc --version
+          clang --version
+          mvn -B -ntp -DfailIfNoTests=true '-Dtest=LinkedScalarMirTest,LinkedScalarRuntimeInputTest,LinkedScalarGuestCTest,StrictAttoLinkedGraphTest,StrictAttoNumericReturnTest' test | tee "$RUNNER_TEMP/guest.log"
+          grep -F 'Tests run: 34, Failures: 0, Errors: 0, Skipped: 0' "$RUNNER_TEMP/guest.log"
+          grep -E '^LINKED_SCALAR_RUNTIME_INPUT_PASS toolchain=gcc accepted=[0-9]+ rejected=[0-9]+ total=5824$' "$RUNNER_TEMP/guest.log"
+          grep -E '^LINKED_SCALAR_RUNTIME_INPUT_PASS toolchain=clang accepted=[0-9]+ rejected=[0-9]+ total=5824$' "$RUNNER_TEMP/guest.log"
+      - name: Independent expanded work and depth oracle
+        if: always()
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tools/formal-standalone/MirBudgetHarness.java)" = 1fd7735856e8338ca6af373f5be21125b881a3a3
+          test "$(git hash-object src/main/java/dev/oreslang/compiler/LinkedScalarMir.java)" = d8481f724ab53e99e60af35984ad3e5f5d0d9144
+          mkdir -p "$RUNNER_TEMP/mir-budget"
+          javac --release 21 -Xlint:all -Werror -d "$RUNNER_TEMP/mir-budget" src/main/java/dev/oreslang/compiler/LinkedScalarMir.java tools/formal-standalone/MirBudgetHarness.java
+          java -cp "$RUNNER_TEMP/mir-budget" dev.oreslang.compiler.MirBudgetHarness | tee "$RUNNER_TEMP/budget.log"
+          grep -Fx 'MIR_BUDGET_PASS graphs=729 entry_checks=2916 boundaries=5' "$RUNNER_TEMP/budget.log"
+      - name: Actual independent native branch oracle
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tools/formal-standalone/MirBranchHarness.java)" = 9080a2f8a00662747008338113bce46f3445031c
+          mkdir -p "$RUNNER_TEMP/mir-branch"
+          javac --release 21 -Xlint:all -Werror -d "$RUNNER_TEMP/mir-branch" src/main/java/dev/oreslang/compiler/LinkedScalarMir.java tools/formal-standalone/MirBranchHarness.java
+          cd "$RUNNER_TEMP/mir-branch"
+          java -cp . dev.oreslang.compiler.MirBranchHarness | tee branch.log
+          grep -Fx 'MIR_BRANCH_NEGATIVES_PASS 8/8' branch.log
+          grep -Fx 'MIR_BRANCH_NATIVE_PASS gcc accepted=252 rejected=42 unselected_trap=36 total=294' branch.log
+          grep -Fx 'MIR_BRANCH_NATIVE_PASS clang accepted=252 rejected=42 unselected_trap=36 total=294' branch.log
+      - name: Independent finite branch cost reference
+        run: |
+          set -euo pipefail
+          test "$(git hash-object formal/ScalarMirBranchCostReference.mjs)" = f60a4d1ce1e79c76feac050465348f6322bcfc01
+          node formal/ScalarMirBranchCostReference.mjs | tee "$RUNNER_TEMP/branch-cost.log"
+          grep -Fx '{"checked":4096,"paths":32768,"mutants":{"sumArms":3096,"omitBranch":4096,"collapseCalls":3071,"omitDepth":3584}}' "$RUNNER_TEMP/branch-cost.log"
+      - name: Verify unchanged source
+        if: always()
+        env:
+          EXPECTED_HEAD: 9174c5ffdd6db747980ca460f0e1c1f1d7c97ba4
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git diff --exit-code HEAD --
+          test "$(git rev-parse 'HEAD^{tree}')" = c0d7622980f908ec7d0d0b23e345f3a93ab2e4e0
+          git log -1 --format='EXECUTED_SOURCE_HEAD_TREE %H %T'
+  checked_i32:
+    needs: runner_probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - name: Verify immutable public source
+        working-directory: .
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          git init source
+          git -C source -c credential.helper= -c http.extraHeader= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.java.git b12429b7ca3282cfa432a55f9b57783aa18410ac
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = b12429b7ca3282cfa432a55f9b57783aa18410ac
+          test "$(git -C source rev-parse 'HEAD^{tree}')" = 0dc4bc4b03ea97a2cacecb4dcb5253a33bed3eaf
+          test -z "$(git -C source status --porcelain --untracked-files=all)"
+          git -C source log -1 --format='SOURCE_HEAD_TREE %H %T'
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with:
+          version: '25.3'
+          java-version: '25'
+          distribution: graalvm
+      - name: Exact compiler and formal qualification
+        env:
+          EXPECTED_HEAD: b12429b7ca3282cfa432a55f9b57783aa18410ac
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          test "$(git hash-object formal/CheckedI32BranchRefinement.smt2)" = cd8b0fdca613ba52ff502eb80a50214e9d780e3c
+          test "$(git hash-object formal/CheckedI32PredicateComposition.smt2)" = 85ec32ca3e95cccb3f383e4b7d84466a24ed68ed
+          test "$(git hash-object src/main/java/dev/oreslang/compiler/CheckedI32PrimitiveCompiler.java)" = af10b699352b8f8b01da54ff62b8fe20d12ee2ab
+          test "$(git hash-object src/main/java/dev/oreslang/compiler/RealtimePrimitiveCompiler.java)" = b4d221ff12458b5f0f3dbb572f57e7b66f1ef4e8
+          test "$(git hash-object src/test/java/dev/oreslang/CheckedI32BranchRefinementTest.java)" = 2653ed1863f69a662c1960a0b3def1cf0562758a
+          test "$(git hash-object src/test/java/dev/oreslang/CheckedI32CompoundRefinementTest.java)" = 7082f5e76092f6324a5ac9c704114cc4ddb6239a
+          test "$(git hash-object src/test/java/dev/oreslang/CheckedI32PrimitiveCompilerTest.java)" = 0fe14616dbcd0b779431ba3bd1df572de0c70021
+          test "$(git hash-object formal/CheckedI32CompoundFiniteReference.mjs)" = 40903e1741739cd6ca6c70807d86ba7acfadaf3f
+          mvn -B -ntp -DfailIfNoTests=true '-Dtest=CheckedI32PrimitiveCompilerTest,CheckedI32BranchRefinementTest,CheckedI32CompoundRefinementTest' test | tee "$RUNNER_TEMP/i32.log"
+          grep -F 'Tests run: 11, Failures: 0, Errors: 0, Skipped: 0' "$RUNNER_TEMP/i32.log"
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+          z3 formal/CheckedI32BranchRefinement.smt2 | tee "$RUNNER_TEMP/branch.log"
+          printf '%s\n' unsat unsat unsat unsat sat sat sat | diff - "$RUNNER_TEMP/branch.log"
+          z3 formal/CheckedI32PredicateComposition.smt2 | tee "$RUNNER_TEMP/compound.log"
+          printf '%s\n' unsat sat unsat unsat unsat unsat sat | diff - "$RUNNER_TEMP/compound.log"
+          node formal/CheckedI32CompoundFiniteReference.mjs | tee "$RUNNER_TEMP/finite.log"
+          grep -Fx '{"configs":2099520,"witnesses":3849120,"mutants":{"noFlip":129476,"strictTooFar":45272,"intersectAlternatives":259968}}' "$RUNNER_TEMP/finite.log"
+          git diff --exit-code HEAD --
+          test "$(git rev-parse 'HEAD^{tree}')" = 0dc4bc4b03ea97a2cacecb4dcb5253a33bed3eaf
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='SOURCE_HEAD_TREE_AFTER %H %T'
