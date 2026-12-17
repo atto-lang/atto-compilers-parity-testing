@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "declarations": [
+    "fnc f(int x,int y):int{return x-y;}",
+    "fnc g():int{return f(y=2,x=42)+1;}",
+    "pub fnc main():int{return g()+1;}"
+  ],
+  "edit": [
+    "fnc f(int x,int y):int{return x-y+1;}",
+    "fnc g():int{return f(y=2,x=42)+1;}",
+    "pub fnc main():int{return g()+1;}"
+  ],
+  "invalid": "fnc f(int x,int y):int{return x-y;} pub fnc main():int{return f(x=42,x=2);}",
+  "initial_result": 42,
+  "edited_result": 43
+}
