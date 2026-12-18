@@ -1,0 +1,68 @@
+name: Native LLVM V3 adapter guest qualification (Rust frontend)
+on:
+  pull_request:
+    paths:
+      - 'fixtures/package-namespace-v3/**'
+      - '.github/workflows/llvm-v3-native-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BACKEND_HEAD: 5797bd366f0958355ac8e1a2c433e12c689443b6
+      BACKEND_TREE: 81518863e3b997512a11c0f15adeea95e4b49e45
+      BACKEND_TOOLCHAIN: '1.99.1'
+      GIT_TERMINAL_PROMPT: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact parity head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          git log -1 --format='PARITY_HEAD_TREE %H %T'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Fetch exact PUBLIC Rust frontend LLVM adapter revision
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/atto-llvm-v3"
+          mkdir "$root"
+          git -C "$root" init
+          git -C "$root" -c credential.helper= -c http.extraHeader= fetch --depth=1 https://github.com/atto-lang/atto-source.llvm.git "$BACKEND_HEAD"
+          git -C "$root" checkout --detach FETCH_HEAD
+          test "$(git -C "$root" rev-parse HEAD)" = "$BACKEND_HEAD"
+          test "$(git -C "$root" rev-parse HEAD^{tree})" = "$BACKEND_TREE"
+          test "$(git -C "$root" hash-object src/main.rs)" = e53abe15c61cfc6077a16bdf4ac21d5c4d6e4179
+          test "$(git -C "$root" hash-object frontend/Cargo.lock)" = 387853d3838d48e0c89d77fbecfcd41d53fbd4ca
+          test -z "$(git -C "$root" status --porcelain --untracked-files=all)"
+      - name: Build pinned Rust frontend LLVM IR compiler offline
+        working-directory: ${{ runner.temp }}/atto-llvm-v3
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$BACKEND_TOOLCHAIN" --profile minimal
+          cargo +"$BACKEND_TOOLCHAIN" build --offline --release --bin atto-llvm
+          test -x target/release/atto-llvm
+          sha256sum target/release/atto-llvm
+          test "$(git rev-parse HEAD^{tree})" = "$BACKEND_TREE"
+          git diff --exit-code HEAD --
+      - name: Execute compiler-emitted LLVM IR native guest fixtures
+        run: |
+          set -euo pipefail
+          command -v clang
+          command -v objcopy
+          command -v readelf
+          export ATTO_LLVM_DRIVER="$RUNNER_TEMP/atto-llvm-v3/target/release/atto-llvm"
+          export ATTO_V3_FIXTURE="$GITHUB_WORKSPACE/fixtures/package-namespace-v3"
+          node --test fixtures/package-namespace-v3/adapters/llvm-native/native-session.test.mjs
+          git diff --exit-code HEAD --
+          echo 'RESTRICTED_RUST_FRONTEND_LLVM_IR_GUEST_ONLY; NOT_PRODUCTION_CPP_COMPILER_PARITY'

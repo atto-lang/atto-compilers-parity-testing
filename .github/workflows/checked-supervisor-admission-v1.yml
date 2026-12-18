@@ -1,0 +1,63 @@
+name: Checked supervisor admission (HOST_REFERENCE_ONLY and MODEL_ONLY)
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Require source-local PR
+        env:
+          HEAD_ID: ${{ github.event.pull_request.head.repo.id }}
+          REPO_ID: ${{ github.repository_id }}
+        run: test -n "$HEAD_ID" && test "$HEAD_ID" = "$REPO_ID"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Verify immutable candidate and prerequisites
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc clang lld libclang-rt-dev z3=4.8.12-3.1build1
+          gcc --version
+          clang --version
+          javac -version
+          node --version
+          z3 --version
+      - name: Execute fixed-width differential and negative controls
+        run: |
+          set -euo pipefail
+          timeout 600s node contracts/checked-supervisor-admission-v1/run.mjs > "$RUNNER_TEMP/checked-admission.json"
+          cat "$RUNNER_TEMP/checked-admission.json"
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Verify bit-vector obligations and SAT controls
+        run: |
+          set -euo pipefail
+          src=formal/checked-supervisor-admission-v1.smt2
+          test "$(git rev-parse HEAD:$src)" = "$(git hash-object --no-filters "$src")"
+          timeout 60s z3 -smt2 "$src" > "$RUNNER_TEMP/checked-admission.out" 2> "$RUNNER_TEMP/checked-admission.err"
+          test ! -s "$RUNNER_TEMP/checked-admission.err"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat sat sat sat | diff -u - "$RUNNER_TEMP/checked-admission.out"
+          cat "$RUNNER_TEMP/checked-admission.out"
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Verify competing publication and fail-closed fencing
+        run: |
+          set -euo pipefail
+          src=formal/concurrent-admission-v1.smt2
+          test "$(git hash-object --no-filters "$src")" = 9046f7d7bc6265a57129f0eaa6d5cb33c6acd41a
+          timeout 60s z3 -smt2 "$src" > "$RUNNER_TEMP/concurrent-admission.out" 2> "$RUNNER_TEMP/concurrent-admission.err"
+          test ! -s "$RUNNER_TEMP/concurrent-admission.err"
+          cat "$RUNNER_TEMP/concurrent-admission.out"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat sat sat | diff -u - "$RUNNER_TEMP/concurrent-admission.out"
+          test -z "$(git status --porcelain --untracked-files=all)"

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "declarations": [
+    "fnc f():int{return 39;}",
+    "fnc g():int{return f()+2;}",
+    "pub fnc main():int{return g()+1;}"
+  ],
+  "edit": [
+    "fnc f():int{return 40;}",
+    "fnc g():int{return f()+2;}",
+    "pub fnc main():int{return g()+1;}"
+  ],
+  "invalid": "pub fnc main():int{return missing();}",
+  "initial_result": 42,
+  "edited_result": 43
+}
