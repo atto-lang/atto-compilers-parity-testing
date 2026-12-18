@@ -16,7 +16,16 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           submodules: false
+      - name: Prove original PR source head and committed tree
+        shell: bash
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/verify_ci_source_head.sh
+      - name: Negative-test exact-head source guard
+        shell: bash
+        run: bash scripts/test_ci_source_head.sh
       - name: Verify exact original source head, tree and actor contract blob
         shell: bash
         env:
