@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-// Preserve the original six required backends and existing 54 x 6 baseline.
+// Preserve the original six required backends and 56 x 6 baseline.
 // All eleven Atto compiler profiles can be selected, but enumeration alone
 // is never evidence of guest execution or runtime permission.
 const REQUIRED_BACKENDS: [&str; 6] = ["llvm", "java", "wasm", "dotnet", "forge", "cranelift"];
@@ -59,6 +59,7 @@ struct Expectation {
     name: String,
     entry: String,
     stable_stdout_prefix: String,
+    stable_stdout_exact: Option<String>,
     imported_files: usize,
     #[serde(rename = "maturity")]
     _maturity: String,
@@ -90,6 +91,7 @@ struct TestCase {
     expected_value: Option<i32>,
     expected_diagnostic_category: Option<String>,
     expected_stdout_prefix: Option<String>,
+    expected_stdout_exact: Option<String>,
     validation_status: String,
     features: Vec<String>,
 }
@@ -319,6 +321,7 @@ fn load_cases(root: &Path) -> Result<(Vec<TestCase>, Corpus), String> {
             expected_kind: case.expected_kind.clone(),
             expected_value: case.expected_value,
             expected_diagnostic_category: case.expected_diagnostic_category.clone(),
+            expected_stdout_exact: None,
             expected_stdout_prefix: None,
             validation_status: case.validation_status.clone(),
             features: case.features.clone(),
@@ -396,6 +399,7 @@ fn load_cases(root: &Path) -> Result<(Vec<TestCase>, Corpus), String> {
             expected_kind: "exit".into(),
             expected_value: Some(0),
             expected_diagnostic_category: None,
+            expected_stdout_exact: expectation.stable_stdout_exact.clone(),
             expected_stdout_prefix: Some(expectation.stable_stdout_prefix.clone()),
             validation_status: if expectation.verified {
                 "validated".into()
@@ -427,6 +431,7 @@ fn load_cases(root: &Path) -> Result<(Vec<TestCase>, Corpus), String> {
                 expected_kind: "compile_reject".into(),
                 expected_value: None,
                 expected_diagnostic_category: negative.expected_diagnostic_category.clone(),
+                expected_stdout_exact: None,
                 expected_stdout_prefix: None,
                 validation_status: "unvalidated".into(),
                 features: negative_features,
@@ -583,6 +588,7 @@ fn load_actor_critical_cases(root: &Path) -> Result<(Vec<TestCase>, Corpus), Str
             expected_kind: kind.into(),
             expected_value: if index == 0 { Some(0) } else { None },
             expected_diagnostic_category: category.map(str::to_owned),
+            expected_stdout_exact: None,
             expected_stdout_prefix: if index == 0 {
                 Some("ATTO_TWO_ACTOR_LOGICAL_ISOLATION=PASS".into())
             } else {
@@ -779,6 +785,10 @@ fn artifact_emitted(path: &Path) -> Result<bool, String> {
     }
 }
 
+fn matches_exact_guest_receipt(stdout_hex: &str, stderr_hex: &str, exact: &str) -> bool {
+    !exact.is_empty() && stdout_hex == hex(exact.as_bytes()) && stderr_hex.is_empty()
+}
+
 fn evaluate_case(
     case: &TestCase,
     diagnostic_rules: &DiagnosticRules,
@@ -896,12 +906,21 @@ fn evaluate_case(
         let run_status = run.status.clone();
         let run_exit = run.exit_code;
         let stdout_hex = run.stdout_hex.clone();
+        let stderr_hex = run.stderr_hex.clone();
         record.run = Some(run);
         record.status = if run_status != "completed" || run_exit.is_none() || run_exit == Some(125)
         {
             "runtime_infrastructure_failure".into()
         } else if run_exit != case.expected_value {
             "wrong_result".into()
+        } else if let Some(exact) = &case.expected_stdout_exact {
+            if !matches_exact_guest_receipt(&stdout_hex, &stderr_hex, exact) {
+                "wrong_stdout".into()
+            } else if case.validation_status == "validated" {
+                "pass".into()
+            } else {
+                "exploratory_match_not_parity_pass".into()
+            }
         } else if let Some(prefix) = &case.expected_stdout_prefix {
             if !stdout_hex.starts_with(&hex(prefix.as_bytes())) {
                 "wrong_stdout".into()
@@ -1172,6 +1191,7 @@ mod tests {
             expected_kind: kind.into(),
             expected_value: if kind == "exit" { Some(0) } else { None },
             expected_diagnostic_category: Some("actor_loan_deny".into()),
+            expected_stdout_exact: None,
             expected_stdout_prefix: None,
             validation_status: "unvalidated".into(),
             features: vec![],
@@ -1251,6 +1271,29 @@ mod tests {
         assert!(!lowercase_kebab("Actor-System"));
         assert!(!lowercase_kebab("actor_system"));
         assert!(!lowercase_kebab("actor--system"));
+    }
+
+    #[test]
+    fn exact_actor_receipts_reject_forged_and_duplicated_stdout() {
+        let good = "PARITY_OK|actor-message-fencing|1\n";
+        let valid = super::hex(good.as_bytes());
+        assert!(super::matches_exact_guest_receipt(&valid, "", good));
+        assert!(!super::matches_exact_guest_receipt("", "", good));
+        assert!(!super::matches_exact_guest_receipt(
+            &super::hex(format!("{good}{good}").as_bytes()),
+            "",
+            good
+        ));
+        assert!(!super::matches_exact_guest_receipt(
+            &super::hex(format!("{good}PARITY_FAIL|actor-message-fencing|guard\n").as_bytes()),
+            "",
+            good
+        ));
+        assert!(!super::matches_exact_guest_receipt(
+            &valid,
+            &super::hex(b"panic"),
+            good
+        ));
     }
 
     #[test]
