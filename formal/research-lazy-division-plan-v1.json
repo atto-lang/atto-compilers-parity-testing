@@ -1,0 +1,124 @@
+{
+  "schema": "atto.research-lazy-division-plan.v1",
+  "corpus": "formal/research-lazy-division-corpus-v1.json",
+  "git_blob_sha1": "327ce5e87e0dfee41702c7595cf422ecccd1ba40",
+  "expected_cases": 72,
+  "expected_values": 65,
+  "expected_faults": 7,
+  "scope": "Candidate source and execution routes only; no backend parity or CI attestation. LLVM-to-Wasm is not an independent compiler proof.",
+  "entries": [
+    {
+      "repository": "atto-lang/atto-source.java",
+      "pr": 3173,
+      "artifact_commit": "27cb1117284034e5bb57b8dda2c46a91c6797553",
+      "observed_head": "27cb1117284034e5bb57b8dda2c46a91c6797553",
+      "head_matches": true,
+      "draft": true,
+      "route": "jvm",
+      "scope": "Per-case main wrapper; 65 full-width values and 7 distinct PolyglotException diagnostics; JVM/Truffle only, Native Image not verified",
+      "runner": "src/test/java/dev/oreslang/ResearchLazyDivisionGuestTest.java",
+      "runner_blob": "f523472c28c959f4a4af88cfaa14e59287282c7b",
+      "status": "NOT_EXECUTED",
+      "reproduce": [
+        "mvn",
+        "-Dtest=ResearchLazyDivisionGuestTest",
+        "test"
+      ]
+    },
+    {
+      "repository": "atto-lang/atto-source.net",
+      "pr": 760,
+      "artifact_commit": "5663761814abcf194e5203961c8630ea9aabac7c",
+      "observed_head": "5663761814abcf194e5203961c8630ea9aabac7c",
+      "head_matches": true,
+      "draft": true,
+      "route": "native-aot",
+      "scope": "NativeAOT publication; wrapper checks 65 full-width values plus 7 exact host fault diagnostics; not guest Error ABI",
+      "runner": "tests/research-lazy-division-guest.mjs",
+      "runner_blob": "821592143359cd39898b6c50397ad6b94ae14baa",
+      "status": "NOT_EXECUTED",
+      "reproduce": [
+        "node",
+        "tests/research-lazy-division-guest.mjs"
+      ]
+    },
+    {
+      "repository": "atto-lang/atto-source.wasm",
+      "pr": 684,
+      "artifact_commit": "23d82410eec53f73caefdb670408a3d4b7205349",
+      "observed_head": "23d82410eec53f73caefdb670408a3d4b7205349",
+      "head_matches": true,
+      "draft": true,
+      "route": "llvm-to-wasm",
+      "scope": "per-case main wrapper; 65 values and 7 traps; source-owned compiler receipt required",
+      "runner": "tests/research-lazy-division-guest.mjs",
+      "runner_blob": "9662ed6a908374dceddfeea3bbc9c73848676437",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "repository": "atto-lang/atto-source.forge",
+      "pr": 786,
+      "artifact_commit": "80b8f22f44f2b3b031b1bf6a783225c7947b9805",
+      "observed_head": "80b8f22f44f2b3b031b1bf6a783225c7947b9805",
+      "head_matches": true,
+      "draft": true,
+      "route": "native-asm",
+      "scope": "single-entry adaptation; 65 values and 7 traps per host optimization",
+      "runner": "tests/research-lazy-division-guest.mjs",
+      "runner_blob": "c6ab9e4f5cc4b1fbd8c3f07c0fa61f8029d9eccf",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "repository": "atto-lang/atto-source.rs",
+      "pr": 1440,
+      "artifact_commit": "8cf05e75d934891b39278f7321b7f99a4e4a4c11",
+      "observed_head": "8cf05e75d934891b39278f7321b7f99a4e4a4c11",
+      "head_matches": true,
+      "draft": true,
+      "route": "rust-to-wasm",
+      "scope": "per-case main wrapper; 65 values and 7 traps",
+      "runner": "tests/research-lazy-division-guest.mjs",
+      "runner_blob": "4c68b3e159635399c4b2567652e2c6d75d44080c",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "repository": "atto-lang/atto-source.cranelift",
+      "pr": 604,
+      "artifact_commit": "c89e2f9817f3d7c2db24d92ae442206e5941bed2",
+      "observed_head": "c89e2f9817f3d7c2db24d92ae442206e5941bed2",
+      "head_matches": true,
+      "draft": true,
+      "route": "native-object",
+      "scope": "single-entry adaptation; exact status and unchanged output on faults",
+      "runner": "tests/research-lazy-division-guest.mjs",
+      "runner_blob": "5c3792513c94c565b5489e13fed49515a5fac07b",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "repository": "atto-lang/atto-source.llvm",
+      "pr": 1706,
+      "artifact_commit": "86c401daa5e40b56308705f527db5d6fb843d060",
+      "observed_head": "86c401daa5e40b56308705f527db5d6fb843d060",
+      "head_matches": true,
+      "draft": true,
+      "route": "native-llvm",
+      "scope": "canonical source; host main symbol renamed after IR emission; traps not typed",
+      "runner": "tests/research_lazy_division_native.mjs",
+      "runner_blob": "fdeaa930b526027bd8b9c5f5ba9dfea2156001ad",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "repository": "atto-lang/atto-source.js",
+      "pr": 738,
+      "artifact_commit": "2869bd7029d4c323dcac17ac9f58ec0734638f54",
+      "observed_head": "2869bd7029d4c323dcac17ac9f58ec0734638f54",
+      "head_matches": true,
+      "draft": true,
+      "route": "esm",
+      "scope": "canonical source; exact typed faults",
+      "runner": "tests/research-lazy-division.test.mjs",
+      "runner_blob": "5572c730fb6fa8810df26f82035233ed08dff836",
+      "status": "NOT_EXECUTED"
+    }
+  ]
+}
