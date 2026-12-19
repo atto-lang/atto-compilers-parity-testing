@@ -1,3 +1,4 @@
 /tools/parity-runner/target/
 /parity-results.json
 /java-reference-bundle.json
+/fuzz-findings/
