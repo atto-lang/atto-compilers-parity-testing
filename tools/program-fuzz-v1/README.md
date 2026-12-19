@@ -31,6 +31,10 @@ export ORES_PARITY_LLVM_COMPILE="sh -c '/abs/oreslang-llvmc {source} > {artifact
 export ORES_PARITY_LLVM_RUN='{artifact}'
 ```
 
+### CI
+
+[`.github/workflows/program-fuzz.yml`](../../.github/workflows/program-fuzz.yml) builds `attoc` from a pinned `atto-source.rs` commit. It checks that the golden fixture is current, runs the JS and Rust tests (including the `rs` adapter smoke tests), then runs 300 fixed-seed programs on `rs` with the known shapes avoided and `--fail-on-findings`. Receipts are uploaded as the `program-fuzz-receipts` artifact. It can be run manually with another seed and count. LLVM is `not_executed` in CI because it needs a CMake/LLVM build. Bump `ATTO_SOURCE_RS_SHA` deliberately: a new compiler can surface new findings.
+
 ### Keeping the two implementations identical
 
 The generator's sequence of random draws is part of the format. `tests/fixtures/program-fuzz-v1-golden.json` (from `node tools/program-fuzz-v1/golden.mjs`) pins 250 seeded cases and 20 arbitrary replays: each one's choice record, spans, printed source and oracle result. The Rust test `matches_the_js_reference_golden_fixture` must match it byte for byte. Any change to the generator bumps `GENERATOR_VERSION` and regenerates the fixture. The JS test suite still runs with `node --test tests/program-fuzz-v1.test.mjs`.
@@ -79,4 +83,4 @@ With both shapes avoided, 1,000 programs (800 with `--parens arith`, 200 with `-
 - The `rs` backend starts Node once per program, which makes a Rust run about 2.5x slower than the JS prototype, which ran wasm in-process. A long-lived guest runner would remove that cost.
 - Grow the subset as backends admit features: classes and objects (ownership moves), actors (mail sequences, which make this a model-based test), and loops once LLVM lowers them.
 - Promote a triaged finding into `programs/` as a self-checking fixture (`return result == expected ? 42 : 1;`) through the normal validation process.
-- Run the tool in CI on a fixed seed for regressions and a random seed for exploration, and upload receipts as artifacts.
+- Add a scheduled random-seed run and an LLVM lane to the CI workflow.

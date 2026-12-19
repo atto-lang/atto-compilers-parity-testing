@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! program-fuzz [--seed N] [--count N] [--backends rs,llvm,java.tpl] [--shrink-budget N]
-//!              [--out DIR] [--parens arith|full] [--avoid SHAPE,...] [--quiet]
+//!              [--out DIR] [--parens arith|full] [--avoid SHAPE,...] [--quiet] [--fail-on-findings]
 //! program-fuzz --show SEED:INDEX        print one program and its oracle
 //! program-fuzz --replay receipt.json    re-run a finding
 //! program-fuzz --list-backends
@@ -279,6 +279,7 @@ struct Args {
     replay: Option<PathBuf>,
     quiet: bool,
     list: bool,
+    fail_on_findings: bool,
 }
 
 fn parse_u64(s: &str) -> Result<u64, String> {
@@ -310,6 +311,7 @@ fn parse_args() -> Result<Args, String> {
         replay: None,
         quiet: false,
         list: false,
+        fail_on_findings: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
@@ -326,6 +328,7 @@ fn parse_args() -> Result<Args, String> {
             "--replay" => a.replay = Some(PathBuf::from(v()?)),
             "--quiet" => a.quiet = true,
             "--list-backends" => a.list = true,
+            "--fail-on-findings" => a.fail_on_findings = true,
             "-h" | "--help" => {
                 println!("{}", include_str!("usage.txt"));
                 std::process::exit(0);
@@ -396,7 +399,8 @@ fn indent(src: &str) -> String {
     src.trim_end().lines().map(|l| format!("    {l}\n")).collect()
 }
 
-fn fuzz(a: &Args, backends: &[Backend]) -> Result<(), String> {
+/// Returns the number of distinct findings.
+fn fuzz(a: &Args, backends: &[Backend]) -> Result<usize, String> {
     let settings = Settings { parens: a.parens, gen: GenConfig::with_avoid(a.avoid.clone())? };
     let seed = a.seed.unwrap_or_else(random_seed);
     let refs: Vec<&Backend> = backends.iter().collect();
@@ -495,7 +499,7 @@ fn fuzz(a: &Args, backends: &[Backend]) -> Result<(), String> {
     });
     let path = a.out.join(format!("summary-{seed}.json"));
     fs::write(&path, serde_json::to_string_pretty(&summary).map_err(|e| e.to_string())? + "\n").map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(())
+    Ok(findings.len())
 }
 
 fn replay(a: &Args, path: &Path, backends: &[Backend]) -> Result<bool, String> {
@@ -555,7 +559,12 @@ fn real_main() -> Result<bool, String> {
     if let Some(p) = &a.replay {
         return replay(&a, p, &selected);
     }
-    fuzz(&a, &selected).map(|_| true)
+    let found = fuzz(&a, &selected)?;
+    if found > 0 && a.fail_on_findings {
+        eprintln!("program-fuzz: {found} distinct finding(s) and --fail-on-findings is set");
+        return Ok(false);
+    }
+    Ok(true)
 }
 
 fn main() -> ExitCode {
