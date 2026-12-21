@@ -1,6 +1,6 @@
 # Package linkage parity rollout (unverified)
  
-All eleven atto-source.* repositories are in scope. This file is a test plan, not a capability claim. Every executable guest cell initially NOT_EXECUTED. Static/dynamic/hybrid test results must come from actual compiler output, not hand-written C, JVM or Wasm host canaries.
+All thirteen atto-source.* repositories are in scope. This file is a test plan, not a capability claim. Every executable guest cell initially NOT_EXECUTED. Static/dynamic/hybrid test results must come from actual compiler output, not hand-written C, JVM or Wasm host canaries.
 
 | Repository | Required adapter | Explicit restrictions |
 |---|---|---|
@@ -8,13 +8,34 @@ All eleven atto-source.* repositories are in scope. This file is a test plan, no
 | atto-source.llvm | native object/archive/shared-library and ELF/Mach-O/PE inspection | current compile-aot.sh uses single-source IR and host linker; not verified incremental package emission |
 | atto-source.net | CIL assemblies and NativeAOT guest/link boundary | managed assembly loading not arbitrary NativeAOT code loading |
 | atto-source.rs | attoc source-to-Wasm and separate module interface | current linked compiler produces Wasm bytes, not proof of dynamic modules |
-| atto-source.wasm | verified module instantiation and import/export validation | consume Rust source compiler receipts; not a second source compiler |
-| atto-source.forge | AOT object and separate precompiled module admission | JIT is an independent execution mode |
+| atto-source.rust | native package images | qualify loader separately from scalar ELF |
+| atto-source.mini | sealed linked image | static package linkage only |
+| atto-source.wasmtime | verified module instantiation and import/export validation | consume Rust source compiler receipts; not a second source compiler |
+| atto-source.forge | AOT object and separate precompiled module admission | require JIT-off execution for every binding |
 | atto-source.cranelift | relocatable native object / module linker | no silently substituted JIT |
 | atto-source.js | bundled output and ES module dependency graph | host module imports alone not proof of guest semantics |
 | atto-source.hdl | static elaboration / synthesis | dynamic/hybrid software linkage explicitly unsupported |
 | atto-source.atto | bootstrap compiler-owned package artifact | Stage-0 scalar evidence not self-hosting |
 | atto-source.realtime | deterministic static link and timing admission | repository bootstrap; dynamic/hybrid hard-real-time unsupported in v1 |
+
+## Dependency linkage and call dispatch
+
+Full AOT determines **when code is compiled**. Linkage determines **how a dependency is bound**. Dispatch determines **how a call selects its implementation**. All four combinations are valid language targets when the deployment profile supports them.
+
+| Guest package linkage | Static dispatch | Dynamic dispatch |
+| --- | --- | --- |
+| Static | One known function in a linked archive | A runtime receiver selects a prelinked interface implementation |
+| Dynamic | A fixed imported function from a validated shared library | A receiver selects a method from a validated module's typed table |
+
+Static dispatch fixes a logical target even if the loader relocates an address or uses an indirect import stub. Dynamic dispatch uses a runtime value such as a receiver, tag or typed function handle. A vtable lookup does not load a library. Inlining and devirtualization may change the machine instructions while preserving the source semantics. Hybrid linkage selects static or dynamic per dependency edge. It never denotes a hybrid execution engine.
+
+### Admission and lifetime
+
+- Dev and release may use either or mixed linkage on qualified targets. Prefer dynamic for faster incremental development where verified and static for release. Reject an unsupported explicit request without silently changing it. Sealed and hard real-time guest packages are static. Closed dynamic dispatch remains valid if the target can prove its bounds, including timing where required. HDL requires static elaboration.
+- Compile every reachable implementation, thunk, generic instance, resume and destructor before use. Retain all possible dispatch targets through tree shaking. Sealed tables close at link time. Governed tables close for each admitted generation before execution. Reject missing, duplicate, incompatible or unauthorized entries. No arbitrary symbol lookup, runtime code synthesis or interpreter fallback.
+- Verify the transitive dependency closure, ABI, ownership, effects, capabilities and memory profile before any initializer. A zero-GC claim covers the applicable dependency allocations and cleanup. An import must not introduce a hidden collector or compilation dependency.
+- Pin ordinary dynamic bindings for their lifetime. A new process can pick a compatible replacement. Only actor implementations may be upgraded live under the separate generation protocol. Pin old code through suspended calls and cleanup. Reject stale callbacks. Dispatch is never permission to replace a dependency.
+- Record requested and observed package linkage separately from host runtime linkage. Test a fixed target and two distinct runtime receivers against both packaging forms with JIT off. Compare application results, effects, cancellation and cleanup. Inspect module identities and retained targets, accounting for devirtualization. A passing model supplies no guest execution evidence.
 
 ## Scenarios
 L01 cold dev static; L02 cold dev dynamic; L03 cold dev hybrid; L04 cold release static; L05 cold release dynamic; L06 cold release hybrid. All must execute same positive corpus and emit equivalent results. Inspect package linkage rather than system runtime linkage.
