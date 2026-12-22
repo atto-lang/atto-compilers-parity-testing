@@ -46,7 +46,7 @@
     },
     {
       "backend": "wasm",
-      "repo": "atto-lang/atto-source.wasm",
+      "repo": "atto-lang/atto-runtime.wasm",
       "stage": "UNASSESSED",
       "guest_status": "NOT_EXECUTED",
       "executed_cases": 0,

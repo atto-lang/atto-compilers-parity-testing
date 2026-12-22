@@ -19,7 +19,7 @@ function verify(m) {
   assert.equal(m.schema,'atto.source.backend-inventory.v1');
   assert.equal(m.snapshot_date,'2026-11-21');
   assert.equal(m.authority,'GitHub repository, branch and Git-commit metadata');
-  assert.equal(m.scope,'11 canonical atto-lang/atto-source.* repositories');
+  assert.equal(m.scope,'10 canonical atto-lang/atto-source.* compiler repositories plus atto-lang/atto-runtime.wasm runtime host');
   assert.equal(m.verification,'NOT_CERTIFIED');
   assert.ok(typeof m.evidence_rule === 'string' && m.evidence_rule.includes('zero-step'));
   assert.ok(Array.isArray(m.backends) && m.backends.length===11);
@@ -28,7 +28,10 @@ function verify(m) {
     assert.ok(keys(b,['backend','repository','repository_id','profile','source_commit','source_tree','protected_main','guest_parity','ci_observation']));
     assert.ok(Object.hasOwn(ids,b.backend) && !seen.has(b.backend));
     seen.add(b.backend);
-    assert.equal(b.repository,'atto-lang/atto-source.'+b.backend);
+    // atto-runtime.wasm was renamed from atto-source.wasm: it is a runtime
+    // host, not a compiler, but keeps the same repository_id and target slot.
+    assert.equal(b.repository, b.backend==='wasm' ? 'atto-lang/atto-runtime.wasm' : 'atto-lang/atto-source.'+b.backend);
+    if(b.backend==='wasm') assert.equal(b.profile,'WebAssembly runtime host (not a compiler)');
     assert.equal(b.repository_id,ids[b.backend]);
     assert.match(b.source_commit,sha);
     assert.match(b.source_tree,sha);

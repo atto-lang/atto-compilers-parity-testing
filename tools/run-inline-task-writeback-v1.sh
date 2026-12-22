@@ -37,7 +37,7 @@ if [[ "$lane" = wasm ]]; then
   read -r host_head host_tree < <(node -e 'console.log(require(process.argv[1]).pins.wasm.join(" "))' "$manifest")
   host="$work/wasm-host"
   git -c credential.helper= init -q "$host"
-  git -C "$host" remote add origin https://github.com/atto-lang/atto-source.wasm.git
+  git -C "$host" remote add origin https://github.com/atto-lang/atto-runtime.wasm.git
   GIT_TERMINAL_PROMPT=0 git -C "$host" -c credential.helper= fetch --depth=1 origin "$host_head"
   git -C "$host" checkout -q --detach FETCH_HEAD
   test "$(git -C "$host" rev-parse HEAD)" = "$host_head"

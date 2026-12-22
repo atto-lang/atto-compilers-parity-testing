@@ -2,7 +2,7 @@
   "schema_version": 1,
   "scope": "REFERENCE_ONLY_NOT_GUEST_CERTIFICATION",
   "source": {
-    "repo": "atto-lang/atto-source.wasm",
+    "repo": "atto-lang/atto-runtime.wasm",
     "commit": "0d36571c3b7651e162fc73f00eb895cc8964842d",
     "tree": "ed5c4f6f2e8b6dce954baaf7af12a33ca60f245b"
   },
