@@ -1,0 +1,48 @@
+name: Parity nightly matrix
+# Phase 2 item 11: differential parity gate across the six required
+# backends (llvm, java, wasm, dotnet, forge, cranelift) over the 54-case
+# corpus. Nightly only: --execute hard-fails in the parity runner unless
+# every record is a verified execution, so this job stays red until all
+# six backends are configured with certified compiler+guest receipts.
+# That is intentional: a green nightly means executed parity, not
+# inventory. PR-time gating remains corpus-audit.yml (inventory mode).
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: "1.96.0"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Install reviewed Rust toolchain
+        run: rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy
+      - name: Test parity runner and divergence check
+        run: |
+          cargo test --manifest-path tools/parity-runner/Cargo.toml --locked
+          node --test tests/parity-divergence-check.test.mjs
+      - name: Execute six-backend parity matrix
+        run: |
+          set +e
+          cargo run --quiet --manifest-path tools/parity-runner/Cargo.toml -- \
+            --execute --all-backends --allow-unvalidated \
+            --output parity-results.json
+          runner_status=$?
+          set -e
+          node tools/parity-divergence-check.mjs parity-results.json
+          test "$runner_status" -eq 0
+      - name: Upload parity report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65c21a2350c3f68bdb1d82f3b1e6a5a # v4.6.2
+        with:
+          name: parity-results
+          path: parity-results.json
+          if-no-files-found: error
