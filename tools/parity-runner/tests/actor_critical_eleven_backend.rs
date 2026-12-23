@@ -13,7 +13,7 @@ const BACKENDS: [(&str, &str); 11] = [
     ("llvm", "atto-lang/atto-source.llvm"),
     ("dotnet", "atto-lang/atto-source.net"),
     ("rs", "atto-lang/atto-source.rs"),
-    ("wasm", "atto-lang/atto-source.wasm"),
+    ("wasm", "atto-lang/atto-runtime.wasm"),
     ("forge", "atto-lang/atto-source.forge"),
     ("cranelift", "atto-lang/atto-source.cranelift"),
     ("js", "atto-lang/atto-source.js"),

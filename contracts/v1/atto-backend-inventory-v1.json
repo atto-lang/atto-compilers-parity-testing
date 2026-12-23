@@ -2,7 +2,7 @@
   "schema": "atto.source.backend-inventory.v1",
   "snapshot_date": "2026-11-21",
   "authority": "GitHub repository, branch and Git-commit metadata",
-  "scope": "11 canonical atto-lang/atto-source.* repositories",
+  "scope": "10 canonical atto-lang/atto-source.* compiler repositories plus atto-lang/atto-runtime.wasm runtime host",
   "verification": "NOT_CERTIFIED",
   "evidence_rule": "A zero-step CI job, a source-free model or a matching blob cannot establish compiled Atto guest parity.",
   "backends": [
@@ -149,9 +149,9 @@
     },
     {
       "backend": "wasm",
-      "repository": "atto-lang/atto-source.wasm",
+      "repository": "atto-lang/atto-runtime.wasm",
       "repository_id": 1448701355,
-      "profile": "independent Wasm",
+      "profile": "WebAssembly runtime host (not a compiler)",
       "source_commit": "16ba74ab9f9959cc15d21dcb6e54a18e1c325fef",
       "source_tree": "9da8bab4b3b1d71a5594a4bab65d9dd204034b8a",
       "protected_main": false,

@@ -73,7 +73,7 @@
     },
     {
       "backend": "wasm",
-      "repository": "atto-lang/atto-source.wasm",
+      "repository": "atto-lang/atto-runtime.wasm",
       "source_head_sha": "16ba74ab9f9959cc15d21dcb6e54a18e1c325fef",
       "compiler_guest_status": "NOT_EXECUTED",
       "semantic_negative_status": "NOT_EXECUTED",

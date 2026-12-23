@@ -38,7 +38,12 @@ fn valid(v: &Value) -> bool {
     for row in rows {
         let Some(backend) = row["backend"].as_str() else { return false; };
         if !BACKENDS.contains(&backend) || !seen.insert(backend)
-            || row["repo"] != format!("atto-lang/atto-source.{backend}")
+            // atto-runtime.wasm was renamed from atto-source.wasm (runtime host, not a compiler).
+            || row["repo"] != (if backend == "wasm" {
+                "atto-lang/atto-runtime.wasm".to_string()
+            } else {
+                format!("atto-lang/atto-source.{backend}")
+            })
             || row["stage"] != (if backend == "llvm" {
                 "SCALAR_COPY_GATE_STAGED_UNVERIFIED"
             } else if backend == "java" {
