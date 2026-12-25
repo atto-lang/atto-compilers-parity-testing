@@ -2,6 +2,15 @@
 
 # atto-compilers-parity-testing
 
+## Guest execution requirements
+
+Every supported Atto deployment requires **full guest AOT**, including development, tests and debugging. OresVM hosts compiled code and owns scheduling, isolation and lifecycle. It must never interpret Atto source, AST, IR or bytecode. Every reachable path must work with JIT disabled. Reject unsupported programs before executable output.
+
+Only optional optimization of existing AOT code and authorized instrumentation of side effects (such as logging and tracing) may use JIT. Never use it for initial compilation, missing targets or recovery. Sealed builds disable JIT entirely. Preserve application effects and cleanup when probes are disabled, refused or removed. Qualify zero guest tracing GC and process zero GC independently.
+
+Test the same image, inputs and scheduler mode with JIT disabled first. Compare application output, errors, required effects, cancellation and cleanup separately from authorized telemetry. Preserve unsupported or unexecuted status when evidence is missing.
+
+
 Differential testing and behavioral parity verification across AttoLang compiler backends.
 
 ## Naming migration and language authority
