@@ -1,0 +1,103 @@
+name: Program fuzz differential (EXPLORATORY, not parity evidence)
+# Fixed-seed run of tools/parity-runner `program-fuzz` against a pinned
+# atto-source.rs compiler. Known, untriaged finding shapes are avoided, so
+# the run fails only on a new disagreement with the oracle. Its result never
+# updates manifest.json, a status file or any backend verdict.
+on:
+  pull_request:
+    paths:
+      - "tools/parity-runner/**"
+      - "tools/program-fuzz-v1/**"
+      - "tools/guest/run-wasm-i64.mjs"
+      - "tests/program-fuzz-v1.test.mjs"
+      - ".github/workflows/program-fuzz.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/parity-runner/**"
+      - "tools/program-fuzz-v1/**"
+      - "tools/guest/run-wasm-i64.mjs"
+      - "tests/program-fuzz-v1.test.mjs"
+      - ".github/workflows/program-fuzz.yml"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Run seed (decimal or 0x hex)"
+        default: "20261219"
+      count:
+        description: "Number of generated programs"
+        default: "300"
+permissions:
+  contents: read
+env:
+  # The compiler under test. Bump deliberately; a new pin can surface findings.
+  ATTO_SOURCE_RS_REPO: atto-lang/atto-source.rs
+  ATTO_SOURCE_RS_SHA: 865c835c7f343a2bb00b5b73a6010825f57be794
+  FUZZ_AVOID: cond-ternary,else-leading-if
+jobs:
+  program-fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact head, no persistent credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact head and tree
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          printf 'HEAD=%s\nTREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
+      - name: Checkout pinned atto-source.rs compiler
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ env.ATTO_SOURCE_RS_REPO }}
+          ref: ${{ env.ATTO_SOURCE_RS_SHA }}
+          path: _deps/atto-source.rs
+          persist-credentials: false
+      - name: Assert compiler pin
+        run: |
+          set -euo pipefail
+          test "$(git -C _deps/atto-source.rs rev-parse HEAD)" = "$ATTO_SOURCE_RS_SHA"
+          echo "ATTO_SOURCE_RS=$ATTO_SOURCE_RS_REPO@$ATTO_SOURCE_RS_SHA"
+      - name: Setup Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Build attoc (native host build of the compiler)
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo --version
+          cargo build --locked --release --bin attoc --manifest-path _deps/atto-source.rs/Cargo.toml
+          ATTOC="$GITHUB_WORKSPACE/_deps/atto-source.rs/target/release/attoc"
+          sha256sum "$ATTOC"
+          echo "ATTOC=$ATTOC" >> "$GITHUB_ENV"
+      - name: Golden fixture is current with the JS reference
+        run: node tools/program-fuzz-v1/golden.mjs | diff -u tools/parity-runner/tests/fixtures/program-fuzz-v1-golden.json -
+      - name: JS reference tests (rs adapter smoke included)
+        run: node --test tests/program-fuzz-v1.test.mjs
+      - name: Rust program-fuzz tests (golden cross-check, rs adapter smoke included)
+        run: cargo test --locked --manifest-path tools/parity-runner/Cargo.toml --bin program-fuzz
+      - name: Fixed-seed differential run (rs vs oracle)
+        env:
+          SEED: ${{ inputs.seed || '20261219' }}
+          COUNT: ${{ inputs.count || '300' }}
+        run: |
+          set -euo pipefail
+          cargo run --release --locked --manifest-path tools/parity-runner/Cargo.toml --bin program-fuzz -- \
+            --backends rs --seed "$SEED" --count "$COUNT" --avoid "$FUZZ_AVOID" \
+            --out fuzz-findings --quiet --fail-on-findings
+      - name: Upload receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: program-fuzz-receipts
+          path: fuzz-findings/
+          if-no-files-found: ignore
+      - name: State evidence limitation
+        if: always()
+        run: echo "EXPLORATORY_DIFFERENTIAL_ONLY_RS_VS_REFERENCE_ORACLE_NOT_PARITY_EVIDENCE_LLVM_NOT_EXECUTED"
