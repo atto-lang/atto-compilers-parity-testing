@@ -1,0 +1,77 @@
+{
+  "schema": "atto.research-wave12-evidence.v1",
+  "scope": "Scoped JVM host concurrency, abstract finite bit-vector model and historical hosted test evidence; not whole-repository qualification or guest parity.",
+  "rust": {
+    "repo": "atto-lang/atto-source.rs",
+    "pr": 1216,
+    "commit": "c34278632681645a006ade4a48416a53b8b2c103",
+    "emitter_blob": "76cc008ab9a72c934f3485bd398d39384812b8ee",
+    "proof": {
+      "path": "formal/ResearchTaskReusePreflightV1.smt2",
+      "blob": "5c78c57ef4f69440ecb83741020ca45791b88c8a",
+      "observed": [
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "sat",
+        "sat",
+        "sat",
+        "sat"
+      ],
+      "scope": "nonempty two-frame free list, symbolic 32-bit generations; two mutation witnesses and two feasibility controls; not emitter refinement, arbitrary-memory or fresh allocation proof"
+    },
+    "guest": "NOT_EXECUTED"
+  },
+  "java": {
+    "repo": "atto-lang/atto-source.java",
+    "pr": 3173,
+    "commit": "bb45e88216664d90dc9326fa6c72c9cda6194e3e",
+    "source_blob": "36cda2410ef465e9c005a82f209c929e8afe1989",
+    "test": {
+      "path": "src/test/java/dev/oreslang/runtime/ResearchConcurrentReleaseReplayTest.java",
+      "blob": "d7a8a2e936c39e92df48fde83742fb1440f6e73f"
+    },
+    "execution": {
+      "histories": 800,
+      "release_completions": 1600,
+      "distinct_outcome_order_combinations": 8,
+      "repeats": 100,
+      "result": "PASS_SCOPED_JVM",
+      "compile": [
+        "javac",
+        "-Xlint:all",
+        "-Werror"
+      ],
+      "entry": "standalone main",
+      "annotation": "Local annotation-only JUnit Test stub; runtime and test exact blobs; no Maven qualification"
+    },
+    "ci": "NOT_VERIFIED"
+  },
+  "cranelift": {
+    "repo": "atto-lang/atto-source.cranelift",
+    "pr": 604,
+    "prior_head": "c89e2f9817f3d7c2db24d92ae442206e5941bed2",
+    "source_blob": "56d16598786ebc270be5cd027f9dcdcbbcc6f530",
+    "job": 145733402263,
+    "run": 47539197488,
+    "observed": "Nine existing continuation tests logged PASS in each of two test groups; workflow later failed dependency-lock test; do not infer new head qualification.",
+    "current_head": "7f6c118f158dcf19aa53f075846fa2119c1bb97c",
+    "mergeability": "GitHub PR reports false; compare reports behind=0/ahead=7 and no changed-path overlap; conflicting metadata, actual conflict not established",
+    "ci": "NOT_VERIFIED"
+  },
+  "rust_ci": {
+    "pr": 1440,
+    "head": "8cf05e75d934891b39278f7321b7f99a4e4a4c11",
+    "run": 47539192676,
+    "job": 145733387199,
+    "result": "EXECUTED_FAILURE_CLIPPY",
+    "note": "No alternate carrier can convert actual Clippy failures into passes."
+  },
+  "private_source_export": "NOT_ATTEMPTED_EMPTY_RUST_AND_CRANELIFT_ALLOWLISTS",
+  "merges": 0
+}

@@ -1,0 +1,122 @@
+{
+  "schema": "atto.research-wave11-verification-evidence.v1",
+  "scope": "Scoped exact-blob host execution, sampled concurrent histories and abstract SMT; not full-repository CI, guest compiler parity or universal proof.",
+  "java": {
+    "repository": "atto-lang/atto-source.java",
+    "pr": 3173,
+    "artifact_commit": "fb0bd4f902d456c247bc190e63629d08083c28be",
+    "source": {
+      "path": "src/main/java/dev/oreslang/runtime/ActorContinuationLedger.java",
+      "blob": "36cda2410ef465e9c005a82f209c929e8afe1989"
+    },
+    "test": {
+      "path": "src/test/java/dev/oreslang/runtime/ResearchActorContinuationReplayTest.java",
+      "blob": "4c3d06557955605e9b0f20833e8584209ec5aaf1"
+    },
+    "execution": {
+      "jdk": "21.0.12.1",
+      "traces": 16807,
+      "transitions": 84035,
+      "entry": "standalone main",
+      "result": "PASS_SCOPED_JVM",
+      "annotation": "Local annotation-only JUnit Test stub; actual runtime and test sources unchanged; Maven/JUnit discovery not executed"
+    },
+    "smt": {
+      "path": "formal/ResearchJavaLedgerRetirementV1.smt2",
+      "blob": "dcdd6cd4cabe00d9150b865ca784fb9b0be19937",
+      "observed": [
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "sat",
+        "sat",
+        "sat"
+      ],
+      "scope": "two-slot abstract atomic model; one feasible cleanup query and two mutation witnesses; no JMM refinement"
+    },
+    "ci": "NOT_VERIFIED"
+  },
+  "native": {
+    "source_blob": "bcebf672c7c7c1bdc2a9dff5b96b51179c7f0ec5",
+    "test_blob": "faf7d74ed2fbf93d46d2a155c2c5ef722a5d0ae9",
+    "compiler": "GCC 14.2.0",
+    "flags": [
+      "-std=c++20",
+      "-O1",
+      "-g",
+      "-pthread",
+      "-fsanitize=thread"
+    ],
+    "strict_repeat_flags": [
+      "-Wall",
+      "-Wextra",
+      "-Wpedantic",
+      "-Werror"
+    ],
+    "strict_repeat_environment": "TSAN_OPTIONS=halt_on_error=1:exitcode=66",
+    "runs": 2,
+    "histories_per_run": 10000,
+    "operations_per_run": 30000,
+    "result": "PASS_SAMPLED_HOST_TSAN",
+    "scope": "No race reported in two runs of same shared source; not all schedules",
+    "llvm_integration": {
+      "repo": "atto-lang/atto-source.llvm",
+      "pr": 1706,
+      "commit": "d84ed3a18959c6af41eff288320e7c928c00eccd",
+      "workflow": ".github/workflows/continuation-three-way-race.yml",
+      "status": "NOT_EXECUTED"
+    }
+  },
+  "cranelift": {
+    "repo": "atto-lang/atto-source.cranelift",
+    "pr": 604,
+    "commit": "7f6c118f158dcf19aa53f075846fa2119c1bb97c",
+    "path": "tests/lock_policy.rs",
+    "blob": "7bafd51bd0d6f65a9f78e700cce38a97200ffe82",
+    "diagnostic": "unapproved manifest section",
+    "scope": "Allow only exact existing two bin declarations, preserve dependency policy, nine negative fixtures; actual Rust compilation not executed locally",
+    "status": "NOT_EXECUTED"
+  },
+  "carriers": {
+    "historical_success": [
+      {
+        "repo": "athlet-o/atto-ci",
+        "run": 47208429739,
+        "runner": 1000008911
+      },
+      {
+        "repo": "agent-pontifex/atto-ci",
+        "run": 47353476083,
+        "runner": 1000005530
+      }
+    ],
+    "zero_step": [
+      {
+        "repo": "scintilla-run/atto-ci",
+        "runs": [
+          47233089314,
+          47233089113
+        ]
+      },
+      {
+        "repo": "benefactor-cc/atto-ci",
+        "runs": [
+          47540411174
+        ]
+      }
+    ],
+    "current_capacity": "NOT_VERIFIED",
+    "export": "NOT_AUTHORIZED_NOT_ATTEMPTED"
+  },
+  "merge_count": 0,
+  "compiled_arithmetic_corpus": "NOT_VERIFIED"
+}

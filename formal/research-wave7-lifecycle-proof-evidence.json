@@ -1,0 +1,52 @@
+{
+  "schema": "atto.research-lifecycle-proof-evidence.v1",
+  "scope": "Local Z3 abstract single-resource/single-slot transition models with mathematical unbounded generations. No native, concurrent-memory-model, implementation refinement or CI receipt.",
+  "entries": [
+    {
+      "repository": "atto-lang/atto-source.net",
+      "pr": 760,
+      "commit": "310e6100a81aabe1c0ee9921d0d2d112e4232218",
+      "path": "formal/ResearchTaskGenerationFenceV1.smt2",
+      "blob": "4f408425f4ec3b3d72f715824a7a1505d8625252",
+      "obligations": [
+        "one-step invariant preservation",
+        "stale completion leaves state unchanged",
+        "generation-free completion mutation"
+      ],
+      "expected": [
+        "unsat",
+        "unsat",
+        "sat"
+      ],
+      "observed": [
+        "unsat",
+        "unsat",
+        "sat"
+      ],
+      "backend": "NOT_EXECUTED"
+    },
+    {
+      "repository": "atto-lang/atto-source.wasm",
+      "pr": 684,
+      "commit": "cd371484b735521c228db28d756b95c7baf34298",
+      "path": "spikes/ResearchResourceGenerationFenceV1.smt2",
+      "blob": "0edb50786c94028b351cdce9462f0d9182e9fa08",
+      "obligations": [
+        "one-step drop-count invariant preservation",
+        "stale accept/cancel leaves state unchanged",
+        "generation-free accept mutation"
+      ],
+      "expected": [
+        "unsat",
+        "unsat",
+        "sat"
+      ],
+      "observed": [
+        "unsat",
+        "unsat",
+        "sat"
+      ],
+      "backend": "NOT_EXECUTED"
+    }
+  ]
+}
