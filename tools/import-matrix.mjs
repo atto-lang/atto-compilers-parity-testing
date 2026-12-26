@@ -57,13 +57,13 @@ async function runCase(compiler, c, timeout) {
     };
     await put(root, c.files);
     await put(outside, c.outside);
-    await put(join(base, 'dep'), c.dep);
+    for (const [folder, files] of Object.entries(c.siblings ?? {})) await put(join(base, folder), files);
     for (const [name, target] of Object.entries(c.symlinks ?? {})) {
       await mkdir(dirname(join(root, name)), { recursive: true });
       // Targets are written relative to the link's own folder.
       await symlink(target, join(root, name));
     }
-    const vars = { ENTRY: join(root, c.entry), RELATIVE_ENTRY: c.entry, ROOT: root, DEP: join(base, 'dep'), OUT: out };
+    const vars = { ENTRY: join(root, c.entry), RELATIVE_ENTRY: c.entry, ROOT: root, OUT: out };
     const fill = (s) => s.replace(/\{([A-Z_]+)\}/g, (whole, k) => vars[k] ?? whole);
     let stdout = '';
     for (const [i, step] of compiler.steps.entries()) {

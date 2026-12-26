@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Import matrix v1. Every accepted guest returns 42 from main().
 // A rejected case names a `control`: an accepted case using the same import
 // form. A rejection counts only when the control runs, because a compiler that
@@ -121,29 +122,115 @@ no('builtin', 'project-cannot-shadow', 'core-from', num('namespace num from core
   'src/core.num.atto': 'pub fnc planted(): int { return 42; }\n' });
 no('builtin', 'case', 'core-from', num('namespace num from core.Num', '42'));
 
-// Packages: the library lives beside the app and is pinned by path.
-const app = '[package]\nname = "@acme/bar/app"\nversion = "1.0.0"\n\n[dependencies]\n"@acme/bar/baz" = { path = "../dep" }\n';
-const pkg = (main, dep, more) => ({ files: { '.atto.pkg.toml': app, 'src/main.atto': main }, dep, ...more });
-const depManifest = (table) => `[package]\nname = "@acme/bar/baz"\nversion = "1.0.0"\n\n[namespaces]\n${table}\n`;
-const http = { 'src/http.atto': 'use namespace http;\npub fnc twice(int x): int { return x + x; }\nfnc hidden(): int { return 42; }\npub[pkg] fnc inner(): int { return 42; }\n' };
-const P = (id, main, dep, more) => { const { files, ...rest } = pkg(main, dep, more); add('package', id, files, { ...rest, dependency: '@acme/bar/baz' }); };
-const from = (what, body) => `import ${what} from pkg '@acme/bar/baz';\npub fnc main(): int { return ${body}; }\n`;
-const named = { '.atto.pkg.toml': depManifest('http = "src/http.atto"'), ...http };
-const rooted = { '.atto.pkg.toml': depManifest('default = "src/lib.atto"'), 'src/lib.atto': "export pub fnc twice from './impl.atto';\npub fnc one(): int { return 42; }\n", 'src/impl.atto': lib };
-const run = { expect: 'run' };
-const deny = (control) => ({ expect: 'reject', control: `package/${control}` });
-P('namespace', from('namespace http', 'http.twice(21)'), named, run);
-P('namespace-default-kind', from('http', 'http.twice(21)'), named, run);
-P('namespace-alias', from('http as web', 'web.twice(21)'), named, run);
-P('default', from('default as baz', 'baz.one()'), rooted, run);
-P('reexport', from('default as baz', 'baz.twice(21)'), rooted, run);
-P('private-member', from('namespace http', 'http.hidden()'), named, deny('namespace'));
-P('package-member', from('namespace http', 'http.inner()'), named, deny('namespace'));
-P('unpublished-namespace', from('namespace other', '42'), named, deny('namespace'));
-P('no-basename-fallback', from('baz', '42'), rooted, deny('default'));
-P('no-default', from('default as baz', '42'), named, deny('default'));
-P('default-without-alias', from('default', '42'), rooted, deny('default'));
-P('undeclared-dependency', "import namespace http from pkg '@acme/bar/ghost';\npub fnc main(): int { return 42; }\n", named, deny('namespace'));
+// Packages (language/package-dependencies-v1.md). `siblings` are folders beside the app.
+const APP = '@acme/bar/app', BAZ = '@acme/bar/baz', NET = '@acme/net/http';
+const toml = (name, { version = '1.0.0', deps = {}, namespaces = {}, exports = {} } = {}) => {
+  const rows = (table) => Object.entries(table).map(([k, v]) => `"${k}" = ${v}\n`).join('');
+  return `[package]\nname = "${name}"\nversion = "${version}"\n\n[dependencies]\n${rows(deps)}\n[namespaces]\n${rows(namespaces)}\n[exports]\n${rows(exports)}`;
+};
+const at = (path) => `{ path = "${path}" }`;
+const calc = 'use namespace calc;\npub fnc twice(int x): int { return x + x; }\nfnc hidden(): int { return 42; }\n';
+const named = (more = {}) => ({ '.atto.pkg.toml': toml(BAZ, { namespaces: { calc: '"src/calc.atto"' }, ...more }), 'src/calc.atto': calc });
+const rooted = { '.atto.pkg.toml': toml(BAZ, { namespaces: { default: '"src/lib.atto"' } }), 'src/lib.atto': "export pub fnc twice from './impl.atto';\npub fnc one(): int { return 42; }\n", 'src/impl.atto': lib };
+const from = (what, body, source = BAZ) => `import ${what} from pkg '${source}';\npub fnc main(): int { return ${body}; }\n`;
+const P = (id, main, siblings, control, { deps = { [BAZ]: at('../baz') }, files = {}, ...more } = {}) =>
+  add('package', id, { '.atto.pkg.toml': toml(APP, { deps }), 'src/main.atto': main, ...files },
+    { siblings, ...(control ? { expect: 'reject', control: `package/${control}` } : { expect: 'run' }), ...more });
+const use = from('namespace calc', 'calc.twice(21)');
+
+P('namespace', use, { baz: named() });
+P('namespace-default-kind', from('calc', 'calc.twice(21)'), { baz: named() });
+P('namespace-ns', from('ns calc', 'calc.twice(21)'), { baz: named() });
+P('namespace-alias', from('calc as web', 'web.twice(21)'), { baz: named() });
+const two = { ...named({ namespaces: { calc: '"src/calc.atto"', 'net.tools': '"src/tools.atto"' }, exports: { 'net/calc': '"calc"' } }), 'src/tools.atto': 'use namespace net.tools;\npub fnc inc(int x): int { return x + 1; }\n' };
+P('namespace-named-like-a-builtin', from('http', 'http.twice(21)'), { baz: { '.atto.pkg.toml': toml(BAZ, { namespaces: { http: '"src/http.atto"' } }), 'src/http.atto': calc.replace('namespace calc', 'namespace http') } });
+P('namespace-list', from('calc, net.tools as tools', 'tools.inc(calc.twice(20)) + 1'), { baz: two });
+P('subpath', from('calc', 'calc.twice(21)', `${BAZ}/net/calc`), { baz: two });
+P('subpath-missing', from('calc', '42', `${BAZ}/net/ftp`), { baz: two }, 'subpath');
+P('default', from('default as baz', 'baz.one()'), { baz: rooted });
+P('default-single-file', from('default as baz', 'baz.one()'), { baz: { '.atto.pkg.toml': toml(BAZ), 'src/only.atto': 'pub fnc one(): int { return 42; }\n' } });
+P('default-and-namespace', from('default as root, calc', 'calc.twice(root.one())'), { baz: {
+  '.atto.pkg.toml': toml(BAZ, { namespaces: { default: '"src/lib.atto"', calc: '"src/calc.atto"' } }), 'src/calc.atto': calc, 'src/lib.atto': 'pub fnc one(): int { return 21; }\n' } });
+P('reexport', from('default as baz', 'baz.twice(21)'), { baz: rooted });
+const facade = (lines, impl = lib) => ({ ...rooted, 'src/lib.atto': `${lines}\n`, 'src/impl.atto': impl });
+P('reexport-alias', from('default as baz', 'baz.double(21)'), { baz: facade("export pub fnc twice as double from './impl.atto';") });
+P('reexport-chain', from('default as baz', 'baz.twice(21)'), { baz: { ...facade("export pub fnc twice from './middle.atto';"), 'src/middle.atto': "export pub fnc twice from './impl.atto';\n" } });
+P('reexport-private', from('default as baz', '42'), { baz: facade("export pub fnc hidden from './impl.atto';") }, 'reexport');
+P('reexport-missing', from('default as baz', '42'), { baz: facade("export pub fnc absent from './impl.atto';") }, 'reexport');
+P('reexport-cycle', from('default as baz', '42'), { baz: facade("export pub fnc twice from './impl.atto';", "export pub fnc twice from './lib.atto';\n") }, 'reexport');
+P('reexport-duplicate', from('default as baz', '42'), { baz: facade("export pub fnc twice from './impl.atto';\npub fnc twice(int x): int { return x; }") }, 'reexport');
+P('reexport-binds-nothing', from('default as baz', 'baz.go()'), { baz: facade("export pub fnc twice from './impl.atto';\npub fnc go(): int { return twice(21); }") }, 'reexport');
+P('reexport-old-name', from('default as baz', 'baz.twice(21)'), { baz: facade("export pub fnc twice as double from './impl.atto';") }, 'reexport-alias');
+P('private-member', from('namespace calc', 'calc.hidden()'), { baz: named() }, 'namespace');
+const inner = { ...named(), 'src/calc.atto': `${calc}pub[pkg] fnc inner(): int { return 42; }\n` };
+P('beside-package-member', use, { baz: inner });
+P('package-member', from('namespace calc', 'calc.inner()'), { baz: inner }, 'beside-package-member');
+const exported = { ...named(), 'src/calc.atto': `${calc}fnc inner(): int { return 42; }\nexport pub[pkg] fnc inner;\n` };
+P('beside-package-export', use, { baz: exported });
+P('package-export', from('namespace calc', 'calc.inner()'), { baz: exported }, 'beside-package-export');
+P('package-export-inside', from('namespace calc', 'calc.go()'), { baz: { ...named(),
+  'src/calc.atto': 'use namespace calc;\nimport fnc inner from "./inner.atto";\npub fnc go(): int { return inner(); }\n',
+  'src/inner.atto': 'fnc inner(): int { return 42; }\nexport pub[pkg] fnc inner;\n' } });
+P('unpublished-namespace', from('namespace other', '42'), { baz: { ...named(), 'src/other.atto': 'use namespace other;\npub fnc one(): int { return 42; }\n' } }, 'namespace');
+P('namespace-header-differs', use, { baz: { ...named(), 'src/calc.atto': calc.replace('namespace calc', 'namespace web') } }, 'namespace');
+P('no-basename-fallback', from('baz', '42'), { baz: rooted }, 'default');
+P('no-default', from('default as baz', '42'), { baz: { ...named(), 'src/more.atto': lib } }, 'default');
+P('default-without-alias', from('default', '42'), { baz: rooted }, 'default');
+P('type-checked', from('namespace calc', 'calc.twice("21")'), { baz: named() }, 'namespace');
+
+P('undeclared-dependency', from('namespace calc', '42', '@acme/bar/ghost'), { baz: named(), ghost: { ...named(), '.atto.pkg.toml': toml('@acme/bar/ghost', { namespaces: { calc: '"src/calc.atto"' } }) } }, 'namespace');
+P('dependency-wrong-name', use, { baz: { ...named(), '.atto.pkg.toml': toml('@acme/bar/other', { namespaces: { calc: '"src/calc.atto"' } }) } }, 'namespace');
+P('dependency-wrong-version', use, { baz: named() }, 'dependency-version', { deps: { [BAZ]: '{ path = "../baz", version = "2.0.0" }' } });
+P('dependency-version', use, { baz: named() }, undefined, { deps: { [BAZ]: '{ path = "../baz", version = "1.0.0" }' } });
+P('dependency-range', use, { baz: named() }, 'dependency-version', { deps: { [BAZ]: '{ path = "../baz", version = "^1.0.0" }' } });
+P('dependency-unknown-key', use, { baz: named() }, 'namespace', { deps: { [BAZ]: '{ path = "../baz", branch = "main" }' } });
+P('dependency-missing', use, {}, 'namespace');
+P('dependency-letter-case', use, { baz: named() }, 'namespace', { deps: { [BAZ]: at('../Baz') } });
+P('dependency-absolute-path', use, {}, 'namespace', { deps: { [BAZ]: at('{OUTSIDE}') }, outside: named() });
+P('dependency-symlink', use, { baz: named() }, 'dependency-inside', { deps: { [BAZ]: at('libs/baz') }, symlinks: { 'libs/baz': '../../baz' } });
+P('dependency-inside', use, {}, undefined, { deps: { [BAZ]: at('libs/baz') }, files: Object.fromEntries(Object.entries(named()).map(([k, v]) => [`libs/baz/${k}`, v])) });
+P('unused-dependency-missing', use, { baz: named() }, 'namespace', { deps: { [BAZ]: at('../baz'), [NET]: at('../net') } });
+
+// The dependency has its own root, imports and dependencies.
+const inside = (line, call, files = {}, deps = {}) => ({ ...named({ deps }), 'src/calc.atto': `use namespace calc;\n${line}\npub fnc go(): int { return ${call}; }\n`, ...files });
+const go = from('namespace calc', 'calc.go()');
+P('dependency-relative-import', go, { baz: inside('import fnc twice from "./impl.atto";', 'twice(21)', { 'src/impl.atto': lib }) });
+P('dependency-root-import', go, { baz: inside('import fnc twice from "+src/impl.atto";', 'twice(21)', { 'src/impl.atto': lib }) }, undefined, { files: { 'src/impl.atto': lib.replace('x + x', '7') } });
+P('dependency-core', go, { baz: inside('import namespace num from core.num;', 'num.max(42, 7)') });
+P('dependency-escapes', go, { baz: inside('import fnc twice from "../../app/src/lib.atto";', '42') }, 'dependency-relative-import', { files: L });
+const net = (version = '1.4.2') => ({ '.atto.pkg.toml': toml(NET, { version, namespaces: { calc: '"src/calc.atto"' } }), 'src/calc.atto': calc });
+const through = (deps) => inside(`import namespace calc as far from pkg '${NET}';`, 'far.twice(21)', {}, deps);
+P('transitive', go, { baz: through({ [NET]: at('../net') }), net: net() });
+P('transitive-not-visible', from('namespace calc', '42', NET), { baz: through({ [NET]: at('../net') }), net: net() }, 'transitive');
+P('dependency-undeclared', go, { baz: through({}), net: net() }, 'transitive', { deps: { [BAZ]: at('../baz'), [NET]: at('../net') } });
+P('diamond', `import calc as a from pkg '${BAZ}';\nimport calc as b from pkg '${NET}';\npub fnc main(): int { return a.go() + b.twice(0); }\n`,
+  { baz: through({ [NET]: at('../net') }), net: net() }, undefined, { deps: { [BAZ]: at('../baz'), [NET]: at('../net') } });
+P('same-namespace-two-packages', `import calc as a from pkg '${BAZ}';\nimport calc as b from pkg '${NET}';\npub fnc main(): int { return a.go() + b.twice(1); }\n`,
+  { baz: inside('', '40'), net: net() }, undefined, { deps: { [BAZ]: at('../baz'), [NET]: at('../net') } });
+P('two-folders', go, { baz: through({ [NET]: at('../net2') }), net: net(), net2: net() }, 'diamond', { deps: { [BAZ]: at('../baz'), [NET]: at('../net') } });
+P('cycle', go, { baz: through({ [NET]: at('../net') }), net: { ...net(), '.atto.pkg.toml': toml(NET, { version: '1.4.2', deps: { [BAZ]: at('../baz') }, namespaces: { calc: '"src/calc.atto"' } }) } }, 'transitive');
+
+// Locked packages, vendored under the app.
+const sha = (b) => createHash('sha256').update(b).digest();
+const u64 = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
+export const treeDigest = (files) => {
+  const names = Object.keys(files).sort();
+  return sha(Buffer.concat([Buffer.from('atto-dependency-tree-v1\0'), u64(names.length),
+    ...names.flatMap((n) => [u64(n.length), Buffer.from(n), sha(files[n])])])).toString('hex');
+};
+const lockFile = (files, { root = `${APP}@1.0.0`, version = '1.4.2', source = 'vendor:vendor/net' } = {}) =>
+  `# atto.lock v1: generated; do not edit by hand\n[lock]\nversion = "1"\nroot = "${root}"\noffline = "true"\n\n[[package]]\nname = "${NET}"\nversion = "${version}"\nsource = "${source}"\ntree_sha256 = "${treeDigest(files)}"\ndeps = ""\n`;
+const locked = (id, control, { lock = lockFile(net()), vendored = net(), wanted = '"1.4.2"' } = {}) =>
+  P(id, from('namespace calc', 'calc.twice(21)', NET), {}, control, { deps: { [NET]: wanted }, files: {
+    ...(lock && { 'atto.lock': lock }), ...Object.fromEntries(Object.entries(vendored).map(([k, v]) => [`vendor/net/${k}`, v])) } });
+locked('locked');
+locked('lock-missing', 'locked', { lock: '' });
+locked('lock-tampered', 'locked', { vendored: { ...net(), 'src/calc.atto': calc.replace('x + x', '42') } });
+locked('lock-extra-file', 'locked', { vendored: { ...net(), 'src/extra.atto': lib } });
+locked('lock-other-version', 'locked', { wanted: '"1.5.0"' });
+locked('lock-other-root', 'locked', { lock: lockFile(net(), { root: '@acme/bar/other@1.0.0' }) });
+locked('lock-not-canonical', 'locked', { lock: lockFile(net()).replace('name = ', 'name  = ') });
+locked('lock-not-vendored', 'locked', { lock: lockFile(net(), { source: `registry:${NET}` }) });
 
 // URLs are never fetched while compiling.
 no('url', 'https-unlocked', '../relative/fnc', fnc('"https://example.invalid/lib.atto"'));
