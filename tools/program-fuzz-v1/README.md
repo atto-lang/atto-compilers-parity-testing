@@ -58,7 +58,7 @@ It deliberately excludes loops (the LLVM compiler rejects source loops without c
 
 ### Boolean operators (2026-12-26, generator v2)
 
-The language owner decided on 2026-12-19 that `&&` `||` `^^`, `and` `or` `xor`, and `And()` `Or()` `Xor()` are all Boolean operators. That overrides [`CANONICAL_BOOLEAN_OPERATORS_V1.md`](https://github.com/atto-lang/atto-spec/blob/main/docs/CANONICAL_BOOLEAN_OPERATORS_V1.md) on spelling only, and atto-spec has not been updated yet. The oracle takes evaluation order from that document: and/or stop at the deciding operand, `Xor` evaluates both. The document does not cover the word forms, so giving them the same evaluation as the punctuation is this fuzzer's assumption.
+The language owner decided on 2026-12-19 that `&&` `||` `^^`, `and` `or` `xor`, and `And()` `Or()` `Xor()` are all Boolean operators. That overrides [`CANONICAL_BOOLEAN_OPERATORS_V1.md`](https://github.com/atto-lang/atto-spec/blob/main/docs/CANONICAL_BOOLEAN_OPERATORS_V1.md) on spelling only; [atto-spec#1086](https://github.com/atto-lang/atto-spec/pull/1086) is the draft that updates it. The oracle takes evaluation order from that document: and/or stop at the deciding operand, `Xor` evaluates both. The owner confirmed on 2026-12-26 that the word forms evaluate exactly like the punctuation.
 
 | Spelling | Shape | `rs` `b66761aa5` (`main`, 2026-12-11, the CI pin) | `rs` `2245d1f38` (unpushed repair branch, 2026-12-26) | `llvm` `932a00030` (`main`, 2026-12-26) |
 | --- | --- | --- | --- | --- |
