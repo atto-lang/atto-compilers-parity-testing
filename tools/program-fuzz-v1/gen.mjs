@@ -13,7 +13,7 @@
 
 import { SplitMix64 } from './prng.mjs';
 
-export const GENERATOR_VERSION = 'atto.program-fuzz.v1';
+export const GENERATOR_VERSION = 'atto.program-fuzz.v2';
 
 export class Choices {
   constructor({ seed = null, replay = null, maxChoices = 50_000 } = {}) {
@@ -94,6 +94,8 @@ const EDGES = [
   9223372036854775806n, 9223372036854775807n,
 ];
 
+const CMP = ['<', '<=', '>', '>=', '==', '!='];
+
 export const DEFAULTS = {
   maxHelpers: 4,
   maxParams: 3,
@@ -109,12 +111,33 @@ export const DEFAULTS = {
 export const KNOWN_SHAPES = {
   'cond-ternary': 'a ternary anywhere inside an `if` condition',
   'else-leading-if': 'an `else` branch whose first statement is an `if`',
+  'logic-punct': '`&&` and `||`',
+  'logic-punct-xor': '`^^` on two bools',
+  'logic-word': '`and` and `or`',
+  'logic-word-xor': '`xor`',
+  'logic-call': '`And(a, b)` and `Or(a, b)`',
+  'logic-call-xor': '`Xor(a, b)`',
 };
+
+// Every Boolean operator spelling, with the shape that avoids it. The order
+// is part of the format.
+const LOGIC_OPS = [
+  { op: 'and', form: 'punct', shape: 'logic-punct' },
+  { op: 'or', form: 'punct', shape: 'logic-punct' },
+  { op: 'and', form: 'call', shape: 'logic-call' },
+  { op: 'or', form: 'call', shape: 'logic-call' },
+  { op: 'xor', form: 'call', shape: 'logic-call-xor' },
+  { op: 'and', form: 'word', shape: 'logic-word' },
+  { op: 'or', form: 'word', shape: 'logic-word' },
+  { op: 'xor', form: 'word', shape: 'logic-word-xor' },
+  { op: 'xor', form: 'punct', shape: 'logic-punct-xor' },
+];
 
 export function generate(ch, cfg = {}) {
   cfg = { ...DEFAULTS, ...cfg };
   const avoid = new Set(cfg.avoid);
   for (const a of avoid) if (!(a in KNOWN_SHAPES)) throw new Error(`unknown --avoid shape ${a}`);
+  const logicOps = LOGIC_OPS.filter(o => !avoid.has(o.shape));
   const fns = [];
 
   function literal() {
@@ -158,12 +181,12 @@ export function generate(ch, cfg = {}) {
         default: return callExpr(calls[ch.draw(calls.length)], depth, scope);
       }
     }
-    // bool: leaf, comparison, !, bool ==/!=, ternary, call
-    const w = [3, 5, 1, 1, scope.noTern ? 0 : 1, calls.length ? 2 : 0];
+    // bool: leaf, comparison, !, bool ==/!=, Boolean operator, ternary, call
+    const w = [3, 5, 1, 1, logicOps.length ? 4 : 0, scope.noTern ? 0 : 1, calls.length ? 2 : 0];
     switch (ch.pick(w)) {
       case 0: return leaf();
       case 1: {
-        const op = ['<', '<=', '>', '>=', '==', '!='][ch.draw(6)];
+        const op = CMP[ch.draw(6)];
         return { k: 'cmp', op, a: expr('int', depth - 1, scope), b: expr('int', depth - 1, scope) };
       }
       case 2: return { k: 'not', e: expr('bool', depth - 1, scope) };
@@ -171,9 +194,30 @@ export function generate(ch, cfg = {}) {
         const op = ch.draw(2) ? '!=' : '==';
         return { k: 'cmp', op, a: expr('bool', depth - 1, scope), b: expr('bool', depth - 1, scope) };
       }
-      case 4: return tern('bool', depth, scope);
+      case 4: {
+        const { op, form } = logicOps[ch.draw(logicOps.length)];
+        const a = expr('bool', depth - 1, scope);
+        // Whether the right operand of and/or runs shows only when it traps.
+        const b = op !== 'xor' && ch.bool(4) ? trapping() : expr('bool', depth - 1, scope);
+        return { k: 'logic', op, form, a, b };
+      }
+      case 5: return tern('bool', depth, scope);
       default: return callExpr(calls[ch.draw(calls.length)], depth, scope);
     }
+  }
+
+  // A comparison that always overflows. Ordinary operands rarely do, so
+  // without this about 1 program in 600 could expose an eager and/or.
+  function trapping() {
+    const max = { k: 'lit', v: EDGES.at(-1) };
+    const way = ch.draw(3);
+    const n = { k: 'lit', v: BigInt(2 + ch.draw(9)) };
+    const a = [
+      { k: 'bin', op: '+', a: max, b: n },
+      { k: 'bin', op: '-', a: { k: 'neg', e: max }, b: n },
+      { k: 'bin', op: '*', a: max, b: n },
+    ][way];
+    return { k: 'cmp', op: CMP[ch.draw(6)], a, b: { k: 'lit', v: 0n } };
   }
 
   function tern(t, depth, scope) {

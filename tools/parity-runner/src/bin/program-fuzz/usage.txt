@@ -8,5 +8,7 @@ program-fuzz: differential program fuzzer for AttoLang backends (exploratory evi
 
 Backends: `rs` (ATTOC, run via tools/guest/run-wasm-i64.mjs), `llvm` (ATTO_LLVMC, linked by CLANG),
 and `<name>.tpl` for every ORES_PARITY_<NAME>_COMPILE/_RUN pair (self-checking, exit 42/43).
-Known shapes for --avoid: cond-ternary, else-leading-if.
+Known shapes for --avoid: cond-ternary, else-leading-if, and the Boolean spellings
+logic-punct (&& ||), logic-punct-xor (^^), logic-word (and or), logic-word-xor (xor),
+logic-call (And Or), logic-call-xor (Xor).
 --fail-on-findings exits 1 when any backend disagrees with the oracle (for CI).

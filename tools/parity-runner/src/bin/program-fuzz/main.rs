@@ -502,9 +502,20 @@ fn fuzz(a: &Args, backends: &[Backend]) -> Result<usize, String> {
     Ok(findings.len())
 }
 
+/// A choice sequence means something only to the generator that recorded it.
+/// Under another version it decodes to a different program, whose agreement
+/// would look like a fixed bug.
+fn check_receipt_generator(r: &Value) -> Result<(), String> {
+    match r["generator"].as_str() {
+        Some(GENERATOR_VERSION) => Ok(()),
+        g => Err(format!("receipt is from generator {}, this is {GENERATOR_VERSION}: compile its shrunk.atto directly instead", g.unwrap_or("(none)"))),
+    }
+}
+
 fn replay(a: &Args, path: &Path, backends: &[Backend]) -> Result<bool, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let r: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    check_receipt_generator(&r)?;
     let choices: Vec<u64> = r["choices"].as_array().ok_or("receipt has no choices")?.iter().map(|v| v.as_u64().unwrap_or(0)).collect();
     let parens = match r["parens"].as_str() {
         Some(p) => parse_parens(p)?,
@@ -614,7 +625,7 @@ mod tests {
         let g: Value = serde_json::from_str(include_str!("../../../tests/fixtures/program-fuzz-v1-golden.json")).unwrap();
         assert_eq!(g["generator"], GENERATOR_VERSION);
         let seeded = g["seeded"].as_array().unwrap();
-        assert_eq!(seeded.len(), 250);
+        assert_eq!(seeded.len(), 300);
         for e in seeded {
             let avoid = e["avoid"].as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect();
             let cfg = GenConfig::with_avoid(avoid).unwrap();
@@ -645,6 +656,13 @@ mod tests {
             let again = print_program(&generate(&mut Choices::replay(ch.record.clone()), &cfg), Parens::Arith, &[]);
             assert_eq!(src, again);
         }
+    }
+
+    #[test]
+    fn a_receipt_from_another_generator_version_is_refused() {
+        assert!(check_receipt_generator(&json!({ "generator": GENERATOR_VERSION })).is_ok());
+        assert!(check_receipt_generator(&json!({ "generator": "atto.program-fuzz.v1" })).is_err());
+        assert!(check_receipt_generator(&json!({})).is_err());
     }
 
     #[test]

@@ -73,6 +73,70 @@ test('a ternary evaluates only the chosen arm', () => {
   assert.deepEqual(evaluate(mainReturning(e)), { kind: 'value', value: 42n });
 });
 
+test('and/or stop at the deciding operand, xor evaluates both, in every spelling', () => {
+  const T = { k: 'bool', v: true }, F = { k: 'bool', v: false };
+  const trap = { k: 'cmp', op: '>', a: bin('+', lit(I64_MAX), lit(1)), b: lit(0) };
+  for (const form of ['punct', 'word', 'call']) {
+    const run = (op, a, b) => {
+      const c = { k: 'logic', op, form, a, b };
+      const r = evaluate(mainReturning({ k: 'tern', c, a: lit(1), b: lit(0) }));
+      return r.kind === 'value' ? Number(r.value) : r.kind;
+    };
+    const table = op => [[F, F], [F, T], [T, F], [T, T]].map(([a, b]) => run(op, a, b));
+    assert.deepEqual(table('and'), [0, 0, 0, 1]);
+    assert.deepEqual(table('or'), [0, 1, 1, 1]);
+    assert.deepEqual(table('xor'), [0, 1, 1, 0]);
+    assert.deepEqual([run('and', F, trap), run('and', T, trap), run('and', trap, F)], [0, 'trap', 'trap']);
+    assert.deepEqual([run('or', T, trap), run('or', F, trap), run('or', trap, T)], [1, 'trap', 'trap']);
+    assert.deepEqual([run('xor', T, trap), run('xor', F, trap)], ['trap', 'trap']);
+  }
+});
+
+test('Boolean operators print in each spelling, operands parenthesized', () => {
+  const v = name => ({ k: 'var', name, t: 'bool' });
+  const l = (op, form, a, b) => ({ k: 'logic', op, form, a, b });
+  assert.equal(printExpr(l('or', 'punct', l('and', 'punct', v('a'), v('b')), v('c'))), '(a && b) || c');
+  assert.equal(printExpr(l('xor', 'word', l('and', 'word', v('a'), v('b')), l('or', 'call', v('c'), v('d')))), '(a and b) xor Or(c, d)');
+  assert.equal(printExpr(l('xor', 'call', l('xor', 'punct', v('a'), v('b')), v('c'))), 'Xor(a ^^ b, c)');
+  assert.equal(printExpr({ k: 'not', e: l('and', 'call', v('a'), v('b')) }), '!And(a, b)');
+});
+
+test('the generator uses every Boolean spelling, and each avoid shape removes its own', () => {
+  const used = avoid => {
+    const s = new Set();
+    const walk = n => {
+      if (!n || typeof n !== 'object') return;
+      if (n.k === 'logic') s.add(`${n.form}-${n.op}`);
+      Object.values(n).forEach(walk);
+    };
+    for (let i = 0; i < 400; i++) walk(generate(new Choices({ seed: caseSeed(8n, i) }), { avoid }).fns);
+    return s;
+  };
+  const all = used([]);
+  assert.equal(all.size, 9);
+  const shapes = {
+    'logic-punct': ['punct-and', 'punct-or'], 'logic-punct-xor': ['punct-xor'],
+    'logic-word': ['word-and', 'word-or'], 'logic-word-xor': ['word-xor'],
+    'logic-call': ['call-and', 'call-or'], 'logic-call-xor': ['call-xor'],
+  };
+  for (const [shape, gone] of Object.entries(shapes)) {
+    assert.deepEqual([...used([shape])].sort(), [...all].filter(x => !gone.includes(x)).sort(), shape);
+  }
+  assert.equal(used(Object.keys(shapes)).size, 0);
+});
+
+test('a CI-sized run can expose a compiler that evaluates and/or eagerly', () => {
+  // The seed, count and avoid list of .github/workflows/program-fuzz.yml.
+  const avoid = ['logic-punct-xor', 'logic-word', 'logic-word-xor'];
+  let exposing = 0;
+  for (let i = 0; i < 300; i++) {
+    const p = generate(new Choices({ seed: caseSeed(20261219n, i) }), { avoid });
+    const right = evaluate(p), wrong = evaluate(p, { eagerLogic: true });
+    if (right.kind !== wrong.kind) exposing++;
+  }
+  assert.ok(exposing >= 5, `only ${exposing} of 300 programs expose it`);
+});
+
 test('arith parens keep + - * meaning and wrap everything else', () => {
   assert.equal(printExpr(bin('-', lit(1), bin('-', lit(2), lit(3)))), '1 - (2 - 3)');
   assert.equal(printExpr(bin('-', bin('-', lit(1), lit(2)), lit(3))), '1 - 2 - 3');

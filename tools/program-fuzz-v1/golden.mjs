@@ -33,6 +33,9 @@ const configs = [
   { parens: 'arith', avoid: [], seed: 20261219n, count: 150 },
   { parens: 'full', avoid: ['cond-ternary', 'else-leading-if'], seed: 7n, count: 50 },
   { parens: 'arith', avoid: ['cond-ternary'], seed: 0xffffffffffffffffn, count: 50 },
+  // One Boolean spelling left, then none.
+  { parens: 'arith', avoid: ['logic-punct', 'logic-punct-xor', 'logic-word', 'logic-word-xor', 'logic-call'], seed: 21n, count: 25 },
+  { parens: 'arith', avoid: ['logic-punct', 'logic-punct-xor', 'logic-word', 'logic-word-xor', 'logic-call', 'logic-call-xor'], seed: 22n, count: 25 },
 ];
 
 const seeded = [];

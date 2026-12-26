@@ -163,6 +163,8 @@ function main() {
 
   if (args.replay) {
     const r = JSON.parse(readFileSync(args.replay, 'utf8'));
+    // Another version would decode the choices to a different program.
+    if (r.generator !== GENERATOR_VERSION) throw new Error(`receipt is from generator ${r.generator}, this is ${GENERATOR_VERSION}: compile its shrunk.atto directly instead`);
     const c = runCase(backends, new Choices({ replay: r.choices }), r.parens || args.parens, r.gen || args.gen);
     process.stdout.write(c.source);
     console.log(`oracle: ${showOutcome(c.oracle)}`);
