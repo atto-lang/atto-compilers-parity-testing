@@ -33,49 +33,59 @@ export ORES_PARITY_LLVM_RUN='{artifact}'
 
 ### CI
 
-[`.github/workflows/program-fuzz.yml`](../../.github/workflows/program-fuzz.yml) builds `attoc` from a pinned `atto-source.rs` commit. It checks that the golden fixture is current, runs the JS and Rust tests (including the `rs` adapter smoke tests), then runs 300 fixed-seed programs on `rs` with the known shapes avoided and `--fail-on-findings`. Receipts are uploaded as the `program-fuzz-receipts` artifact. It can be run manually with another seed and count. LLVM is `not_executed` in CI because it needs a CMake/LLVM build. Bump `ATTO_SOURCE_RS_SHA` deliberately: a new compiler can surface new findings.
+[`.github/workflows/program-fuzz.yml`](../../.github/workflows/program-fuzz.yml) builds `attoc` from a pinned `atto-source.rs` commit. It checks that the golden fixture is current, runs the JS and Rust tests (including the `rs` adapter smoke tests), then runs 300 fixed-seed programs on `rs`, avoiding the Boolean spellings the pinned compiler rejects, and `--fail-on-findings`. Receipts are uploaded as the `program-fuzz-receipts` artifact. It can be run manually with another seed and count. LLVM is `not_executed` in CI because it needs a CMake/LLVM build. Bump `ATTO_SOURCE_RS_SHA` deliberately: a new compiler can surface new findings.
 
 ### Keeping the two implementations identical
 
-The generator's sequence of random draws is part of the format. `tests/fixtures/program-fuzz-v1-golden.json` (from `node tools/program-fuzz-v1/golden.mjs`) pins 250 seeded cases and 20 arbitrary replays: each one's choice record, spans, printed source and oracle result. The Rust test `matches_the_js_reference_golden_fixture` must match it byte for byte. Any change to the generator bumps `GENERATOR_VERSION` and regenerates the fixture. The JS test suite still runs with `node --test tests/program-fuzz-v1.test.mjs`.
+The generator's sequence of random draws is part of the format. `tests/fixtures/program-fuzz-v1-golden.json` (from `node tools/program-fuzz-v1/golden.mjs`) pins 300 seeded cases and 20 arbitrary replays: each one's choice record, spans, printed source and oracle result. The Rust test `matches_the_js_reference_golden_fixture` must match it byte for byte. Any change to the generator bumps `GENERATOR_VERSION` and regenerates the fixture. `--replay` refuses a receipt from another generator version, because its choices would decode to a different program. The JS test suite still runs with `node --test tests/program-fuzz-v1.test.mjs`.
 
 ## Design
 
 - **One specified PRNG.** [SplitMix64](prng.mjs), checked against its published test vector. `caseSeed(runSeed, i)` makes every case reproducible on its own on any host.
 - **Choice-sequence generation, the Hypothesis design.** Every random decision is a `draw(n)` that gets recorded. Any sequence, including a truncated or edited one, regenerates a well-typed program, and choice 0 is always the simplest option.
 - **Generic shrinking.** [`shrink.mjs`](shrink.mjs) shrinks the choice sequence, not the AST. The generator marks a span for each statement, expression and list element, and the shrinker deletes and hoists whole spans, then deletes, zeroes and lowers raw choices. A candidate replaces the current best only when it is smaller in shortlex order and still triggers the same failure, so shrinking always terminates. Shrinking keeps the same failure signature, including the normalized diagnostic, so it can't drift to a different bug.
-- **Exact oracle.** [`lang.mjs`](lang.mjs) evaluates with BigInt: checked i64 `+ - *` and unary `-` trap on overflow (spec ch. 17), and `?:` evaluates only the chosen arm. About 25–30% of generated programs trap, so overflow detection is tested as heavily as values are.
+- **Exact oracle.** [`lang.mjs`](lang.mjs) evaluates with BigInt: checked i64 `+ - *` and unary `-` trap on overflow (spec ch. 17), `?:` evaluates only the chosen arm, and/or stop at the deciding operand, and exclusive or evaluates both. About 25–30% of generated programs trap, so overflow detection is tested as heavily as values are.
 - **Termination by construction.** Helpers call only earlier helpers. The only recursion is a self call that decreases a `fuel` parameter, with a literal of 0–6 at every outside call site.
 - **Receipts.** Each finding directory holds `shrunk.atto`, `original.atto` and `receipt.json`. The receipt records the seeds, the shrunk choice sequence, the oracle, every observation, and the path and SHA-256 of each compiler binary.
 
 ### Generated subset
 
-This is the intersection that both local backends accepted when probed on 2026-12-18: `fnc` helpers with `int` and `bool` parameters and results, self-recursion on fuel, `val` and `let` locals (with and without `: T`), assignment to `let`, `if … then … [else …] fi` and the guard `if c then return e; fi`, `?:`, `< <= > >= == !=` on ints, `== !=` and `!` on bools, `+ - *`, unary `-`, and literals biased toward i64 boundaries.
+Apart from the Boolean operators, this is the intersection that both local backends accepted when probed on 2026-12-18: `fnc` helpers with `int` and `bool` parameters and results, self-recursion on fuel, `val` and `let` locals (with and without `: T`), assignment to `let`, `if … then … [else …] fi` and the guard `if c then return e; fi`, `?:`, `< <= > >= == !=` on ints, `== !=` and `!` on bools, and/or/xor in all nine spellings (`&& || ^^`, `and or xor`, two-argument `And Or Xor`), `+ - *`, unary `-`, and literals biased toward i64 boundaries.
 
-It deliberately excludes loops (the LLVM compiler rejects source loops without continuation lowering), `let mut` (rejected by the LLVM compiler), `elif`, braces, `/` and `%` (result type undecided or removed), `And` and `Or` (eager or short-circuit is unsettled), and a bare `-9223372036854775808` literal (MIN is generated as `-9223372036854775807 - 1`). `--parens arith` relies only on `+ - *` precedence, which `programs/02-operator-precedence` already pins. Every other compound operand gets parentheses, so the oracle never depends on an unsettled precedence.
+It deliberately excludes loops (the LLVM compiler rejects source loops without continuation lowering), `let mut` (rejected by the LLVM compiler), `elif`, braces, `/` and `%` (result type undecided or removed), `And`/`Or`/`Xor` with three or more arguments or an array, and a bare `-9223372036854775808` literal (MIN is generated as `-9223372036854775807 - 1`). `--parens arith` relies only on `+ - *` precedence, which `programs/02-operator-precedence` already pins. Every other compound operand gets parentheses, so the oracle never depends on an unsettled precedence.
 
-## Findings so far (2026-12-18, `rs` and `llvm`)
+## Findings so far
 
-1,140 generated programs: 140 with no shapes avoided, then 1,000 with both known shapes avoided. The oracle expects a value for 73% and a trap for 27%. LLVM agreed with the oracle on all 1,140. `atto-source.rs` agreed on everything except two distinct rejections, both untriaged:
+### Boolean operators (2026-12-26, generator v2)
 
-1. **A ternary anywhere inside an `if` condition is rejected** (`E_SYNTAX: expected ')', found '?'`), even when nested, as in `if (false ? 0 : 0) < 0 then`. Spec chapter 16 gives `? :` an ordinary precedence level with no condition-context exclusion, and LLVM accepts it. Avoid it with `--avoid cond-ternary`.
-2. **An `else` branch whose first statement is an `if` is rejected** (`E_SYNTAX: expected an expression, found keyword 'fi'`). `atto-source.rs` reads `else if` as an else-if arm, so the nested `if`'s `fi` closes the outer `if` early. LLVM treats it as a nested `if`. Spec chapter 16 lists `elif` and `elseif` but no two-word `else if`, so this is a spelling question for the spec, not just a parser fix. Avoid it with `--avoid else-leading-if`.
+The language owner decided on 2026-12-19 that `&&` `||` `^^`, `and` `or` `xor`, and `And()` `Or()` `Xor()` are all Boolean operators. That overrides [`CANONICAL_BOOLEAN_OPERATORS_V1.md`](https://github.com/atto-lang/atto-spec/blob/main/docs/CANONICAL_BOOLEAN_OPERATORS_V1.md) on spelling only, and atto-spec has not been updated yet. The oracle takes evaluation order from that document: and/or stop at the deciding operand, `Xor` evaluates both. The document does not cover the word forms, so giving them the same evaluation as the punctuation is this fuzzer's assumption.
+
+| Spelling | Shape | `rs` `b66761aa5` (`main`, 2026-12-11, the CI pin) | `rs` `2245d1f38` (unpushed repair branch, 2026-12-26) | `llvm` `932a00030` (`main`, 2026-12-26) |
+| --- | --- | --- | --- | --- |
+| `&&` `\|\|` | `logic-punct` | agrees | agrees | agrees |
+| `And` `Or` | `logic-call` | agrees | agrees | agrees |
+| `Xor` | `logic-call-xor` | agrees | agrees | agrees |
+| `and` `or` | `logic-word` | rejected | agrees | rejected |
+| `xor` | `logic-word-xor` | rejected | rejected | rejected |
+| `^^` on bools | `logic-punct-xor` | rejected | rejected | rejected |
+
+With the rejected spellings avoided there was no disagreement: 300 programs on the pinned `rs`, 500 on the repair branch and 240 on LLVM. `atto-source.rs` `main` itself (`ab476295e`) did not compile on 2026-12-26, so it was not tested.
+
+As a positive control, a stale local `attoc` built on 2026-11-07 evaluates `And`/`Or` eagerly, and the fuzzer reports it as `value->trap`, shrunk to:
 
 ```atto
 pub fnc main(): int {
-  let v0 = false;
-  if false then
-    v0 = false;
-  else
-    if false then
-      v0 = false;
-    fi
-  fi
-  return 0;
+  val v0 = false;
+  val v1 = (!And(v0, (9223372036854775807 + 2) < 0)) ? 0 : 0;
+  return v1;
 }
 ```
 
-With both shapes avoided, 1,000 programs (800 with `--parens arith`, 200 with `--parens full`) showed no disagreement between the oracle, `rs` and `llvm`. That includes 258 programs whose expected outcome was an overflow trap.
+The first version of this generator missed that bug in 200 programs, because only about 0.17% of programs had a skipped operand that would trap. The generator now makes one in four right operands of and/or a guaranteed overflow, which raises that to about 2.5%. A JS test checks that the CI run's own 300 programs can expose the bug.
+
+### Fixed since the first run (2026-12-18)
+
+The first 1,140 programs reported two `rs` rejections: a ternary inside an `if` condition (`cond-ternary`), and an `else` branch whose first statement is an `if` (`else-leading-if`). Those runs used a stale local `attoc` built on 2026-11-07. Both programs compile and run correctly on the two newer `rs` builds above, so neither is an open finding and CI no longer avoids them. The shapes stay available for older compilers. LLVM agreed on all 1,140, using a locally modified build.
 
 ## Next steps
 

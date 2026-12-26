@@ -6,10 +6,14 @@
 //     unary - is a trap (spec chapter 17), never a wrap.
 //   - `c ? a : b` evaluates only the chosen arm, so an overflow in the other
 //     arm must not trap.
+//   - `&&`, `||`, their word forms and the scalar `And`/`Or` calls stop at the
+//     deciding operand; exclusive or evaluates both operands (atto-spec
+//     docs/CANONICAL_BOOLEAN_OPERATORS_V1.md). Which spellings are Boolean
+//     operators follows the language owner's decision of 2026-12-19.
 //   - The subset has no side effects other than traps, so evaluation order
 //     between operands is not observable.
-// Anything whose meaning is unsettled (int `/`, `%`, `And`/`Or` eagerness,
-// MIN literal spelling) is never generated.
+// Anything whose meaning is unsettled (int `/`, `%`, MIN literal
+// spelling) is never generated.
 
 export const I64_MIN = -(1n << 63n);
 export const I64_MAX = (1n << 63n) - 1n;
@@ -30,7 +34,9 @@ function checked(v, what) {
 
 // ---------------------------------------------------------------- evaluator
 
-export function evaluate(program, { maxCalls = 1_000_000 } = {}) {
+// eagerLogic is a deliberately wrong and/or that evaluates both operands. The
+// tests use it to check that generated programs can expose that bug.
+export function evaluate(program, { maxCalls = 1_000_000, eagerLogic = false } = {}) {
   const fns = new Map(program.fns.map(f => [f.name, f]));
   let calls = 0;
 
@@ -58,6 +64,13 @@ export function evaluate(program, { maxCalls = 1_000_000 } = {}) {
           case '!=': return a !== b;
         }
         throw new Error(`bad cmp ${e.op}`);
+      }
+      case 'logic': {
+        const a = expr(e.a, env);
+        if (eagerLogic) expr(e.b, env);
+        if (e.op === 'and') return a && expr(e.b, env);
+        if (e.op === 'or') return a || expr(e.b, env);
+        return a !== expr(e.b, env);
       }
       case 'tern': return expr(e.c, env) ? expr(e.a, env) : expr(e.b, env);
       case 'call': {
@@ -114,7 +127,15 @@ export function evaluate(program, { maxCalls = 1_000_000 } = {}) {
 // parenthesized, so the oracle never depends on an unsettled precedence.
 const ARITH_PREC = { '+': 1, '-': 1, '*': 2 };
 
+// Spelling of each Boolean operator, by form.
+const LOGIC = {
+  punct: { and: '&&', or: '||', xor: '^^' },
+  word: { and: 'and', or: 'or', xor: 'xor' },
+  call: { and: 'And', or: 'Or', xor: 'Xor' },
+};
+
 function atomic(e) {
+  if (e.k === 'logic') return e.form === 'call';
   return e.k === 'lit' || e.k === 'bool' || e.k === 'var' || e.k === 'call';
 }
 
@@ -141,6 +162,10 @@ export function printExpr(e, opts = {}) {
       return `${side(e.a, false)} ${e.op} ${side(e.b, true)}`;
     }
     case 'cmp': return `${wrap(e.a)} ${e.op} ${wrap(e.b)}`;
+    case 'logic': {
+      const s = LOGIC[e.form][e.op];
+      return e.form === 'call' ? `${s}(${p(e.a)}, ${p(e.b)})` : `${wrap(e.a)} ${s} ${wrap(e.b)}`;
+    }
     case 'tern': return `${wrap(e.c)} ? ${wrap(e.a)} : ${wrap(e.b)}`;
     case 'call': return `${e.fn}(${e.args.map(p).join(', ')})`;
   }

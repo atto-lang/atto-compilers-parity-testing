@@ -13,10 +13,10 @@
 //! The order of draws is part of the format: it must match the JS reference
 //! (tools/program-fuzz-v1/gen.mjs) exactly, which the golden fixture checks.
 
-use crate::lang::{Arith, Cmp, Expr, Func, Program, Stmt, Ty};
+use crate::lang::{Arith, Cmp, Expr, Form, Func, Logic, Program, Stmt, Ty};
 use crate::prng::SplitMix64;
 
-pub const GENERATOR_VERSION: &str = "atto.program-fuzz.v1";
+pub const GENERATOR_VERSION: &str = "atto.program-fuzz.v2";
 
 pub struct Choices {
     prng: Option<SplitMix64>,
@@ -106,9 +106,29 @@ const EDGES: [i64; 20] = [
 ];
 
 /// Shapes to stop generating once they are a known, triaged finding.
-pub const KNOWN_SHAPES: [(&str, &str); 2] = [
+pub const KNOWN_SHAPES: [(&str, &str); 8] = [
     ("cond-ternary", "a ternary anywhere inside an `if` condition"),
     ("else-leading-if", "an `else` branch whose first statement is an `if`"),
+    ("logic-punct", "`&&` and `||`"),
+    ("logic-punct-xor", "`^^` on two bools"),
+    ("logic-word", "`and` and `or`"),
+    ("logic-word-xor", "`xor`"),
+    ("logic-call", "`And(a, b)` and `Or(a, b)`"),
+    ("logic-call-xor", "`Xor(a, b)`"),
+];
+
+/// Every Boolean operator spelling, with the shape that avoids it. The order
+/// is part of the format.
+const LOGIC_OPS: [(Logic, Form, &str); 9] = [
+    (Logic::And, Form::Punct, "logic-punct"),
+    (Logic::Or, Form::Punct, "logic-punct"),
+    (Logic::And, Form::Call, "logic-call"),
+    (Logic::Or, Form::Call, "logic-call"),
+    (Logic::Xor, Form::Call, "logic-call-xor"),
+    (Logic::And, Form::Word, "logic-word"),
+    (Logic::Or, Form::Word, "logic-word"),
+    (Logic::Xor, Form::Word, "logic-word-xor"),
+    (Logic::Xor, Form::Punct, "logic-punct-xor"),
 ];
 
 #[derive(Clone, Debug)]
@@ -167,6 +187,8 @@ struct Scope {
 struct Gen<'a> {
     ch: &'a mut Choices,
     cfg: &'a GenConfig,
+    /// LOGIC_OPS without the avoided spellings.
+    logic_ops: Vec<(Logic, Form)>,
 }
 
 impl Gen<'_> {
@@ -209,6 +231,7 @@ impl Gen<'_> {
         }
         let d = depth - 1;
         let tern_w = if scope.no_tern { 0 } else { 1 };
+        let logic_w = if self.logic_ops.is_empty() { 0 } else { 4 };
         let call_w = if calls.is_empty() { 0 } else { 2 };
         let sub = |g: &mut Self, t| Box::new(g.expr(t, d, scope));
         match t {
@@ -224,7 +247,7 @@ impl Gen<'_> {
                     self.call(&f, depth, scope)
                 }
             },
-            Ty::Bool => match self.ch.pick(&[3, 5, 1, 1, tern_w, call_w]) {
+            Ty::Bool => match self.ch.pick(&[3, 5, 1, 1, logic_w, tern_w, call_w]) {
                 0 => self.leaf(t, &vars),
                 1 => {
                     let op = Cmp::ORDER[self.ch.index(6)];
@@ -235,13 +258,35 @@ impl Gen<'_> {
                     let op = if self.ch.draw(2) != 0 { Cmp::Ne } else { Cmp::Eq };
                     Expr::Cmp(op, sub(self, Ty::Bool), sub(self, Ty::Bool))
                 }
-                4 => self.tern(t, depth, scope),
+                4 => {
+                    let (op, form) = self.logic_ops[self.ch.index(self.logic_ops.len())];
+                    let a = sub(self, Ty::Bool);
+                    // Whether the right operand of and/or runs shows only when it traps.
+                    let b = if op != Logic::Xor && self.ch.one_in(4) { Box::new(self.trapping()) } else { sub(self, Ty::Bool) };
+                    Expr::Logic(op, form, a, b)
+                }
+                5 => self.tern(t, depth, scope),
                 _ => {
                     let f = calls[self.ch.index(calls.len())].clone();
                     self.call(&f, depth, scope)
                 }
             },
         }
+    }
+
+    /// A comparison that always overflows. Ordinary operands rarely do, so
+    /// without this about 1 program in 600 could expose an eager and/or.
+    fn trapping(&mut self) -> Expr {
+        let max = Box::new(Expr::Lit(i64::MAX));
+        let way = self.ch.draw(3);
+        let n = Box::new(Expr::Lit(2 + self.ch.draw(9) as i64));
+        let a = match way {
+            0 => Expr::Bin(Arith::Add, max, n),
+            1 => Expr::Bin(Arith::Sub, Box::new(Expr::Neg(max)), n),
+            _ => Expr::Bin(Arith::Mul, max, n),
+        };
+        let op = Cmp::ORDER[self.ch.index(6)];
+        Expr::Cmp(op, Box::new(a), Box::new(Expr::Lit(0)))
     }
 
     fn tern(&mut self, t: Ty, depth: u64, scope: &Scope) -> Expr {
@@ -429,7 +474,8 @@ impl Gen<'_> {
 }
 
 pub fn generate(ch: &mut Choices, cfg: &GenConfig) -> Program {
-    let mut g = Gen { ch, cfg };
+    let logic_ops = LOGIC_OPS.iter().filter(|(.., shape)| !cfg.avoids(shape)).map(|&(op, form, _)| (op, form)).collect();
+    let mut g = Gen { ch, cfg, logic_ops };
     let mut fns: Vec<Func> = Vec::new();
     let mut sigs: Vec<Sig> = Vec::new();
     for h in 0..cfg.max_helpers {

@@ -5,11 +5,15 @@
 //! - `int` is signed 64-bit with checked arithmetic: overflow on `+ - *` and
 //!   unary `-` traps (spec chapter 17), never wraps.
 //! - `c ? a : b` evaluates only the chosen arm.
+//! - `&&`, `||`, their word forms and the scalar `And`/`Or` calls stop at the
+//!   deciding operand; exclusive or evaluates both operands (atto-spec
+//!   docs/CANONICAL_BOOLEAN_OPERATORS_V1.md). Which spellings are Boolean
+//!   operators follows the language owner's decision of 2026-12-19.
 //! - The subset has no side effects other than traps, so the order of
 //!   evaluating operands is not observable.
 //!
-//! Constructs whose meaning is unsettled (int `/`, `%`, `And`/`Or`
-//! eagerness, the spelling of an i64::MIN literal) are never generated.
+//! Constructs whose meaning is unsettled (int `/`, `%`, the
+//! spelling of an i64::MIN literal) are never generated.
 
 use std::collections::HashMap;
 
@@ -75,6 +79,37 @@ impl Cmp {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Logic {
+    And,
+    Or,
+    Xor,
+}
+
+/// How a Boolean operator is spelled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Form {
+    Punct,
+    Word,
+    Call,
+}
+
+impl Logic {
+    fn spelling(self, form: Form) -> &'static str {
+        match (form, self) {
+            (Form::Punct, Logic::And) => "&&",
+            (Form::Punct, Logic::Or) => "||",
+            (Form::Punct, Logic::Xor) => "^^",
+            (Form::Word, Logic::And) => "and",
+            (Form::Word, Logic::Or) => "or",
+            (Form::Word, Logic::Xor) => "xor",
+            (Form::Call, Logic::And) => "And",
+            (Form::Call, Logic::Or) => "Or",
+            (Form::Call, Logic::Xor) => "Xor",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum Expr {
     /// Always non-negative; negative values are `Neg(Lit)`.
@@ -85,6 +120,7 @@ pub enum Expr {
     Not(Box<Expr>),
     Bin(Arith, Box<Expr>, Box<Expr>),
     Cmp(Cmp, Box<Expr>, Box<Expr>),
+    Logic(Logic, Form, Box<Expr>, Box<Expr>),
     Tern(Box<Expr>, Box<Expr>, Box<Expr>),
     Call(String, Vec<Expr>),
 }
@@ -188,6 +224,14 @@ impl<'a> Eval<'a> {
                     Cmp::Ne => a != b,
                 })
             }
+            Expr::Logic(op, _, a, b) => {
+                let a = self.expr(a, env)?.bool();
+                Val::B(match op {
+                    Logic::And => a && self.expr(b, env)?.bool(),
+                    Logic::Or => a || self.expr(b, env)?.bool(),
+                    Logic::Xor => a != self.expr(b, env)?.bool(),
+                })
+            }
             Expr::Tern(c, a, b) => {
                 if self.expr(c, env)?.bool() {
                     self.expr(a, env)?
@@ -285,7 +329,7 @@ impl Parens {
 }
 
 fn atomic(e: &Expr) -> bool {
-    matches!(e, Expr::Lit(_) | Expr::Bool(_) | Expr::Var(_) | Expr::Call(..))
+    matches!(e, Expr::Lit(_) | Expr::Bool(_) | Expr::Var(_) | Expr::Call(..) | Expr::Logic(_, Form::Call, ..))
 }
 
 fn wrap(e: &Expr, mode: Parens) -> String {
@@ -321,6 +365,10 @@ pub fn print_expr(e: &Expr, mode: Parens) -> String {
             format!("{} {} {}", side(a, false), op.sym(), side(b, true))
         }
         Expr::Cmp(op, a, b) => format!("{} {} {}", wrap(a, mode), op.sym(), wrap(b, mode)),
+        Expr::Logic(op, Form::Call, a, b) => {
+            format!("{}({}, {})", op.spelling(Form::Call), print_expr(a, mode), print_expr(b, mode))
+        }
+        Expr::Logic(op, form, a, b) => format!("{} {} {}", wrap(a, mode), op.spelling(*form), wrap(b, mode)),
         Expr::Tern(c, a, b) => format!("{} ? {} : {}", wrap(c, mode), wrap(a, mode), wrap(b, mode)),
         Expr::Call(n, args) => {
             let args: Vec<String> = args.iter().map(|a| print_expr(a, mode)).collect();
@@ -434,6 +482,45 @@ mod tests {
     fn ternary_evaluates_only_the_chosen_arm() {
         let e = Expr::Tern(Box::new(Expr::Bool(true)), Box::new(lit(42)), Box::new(bin(Arith::Add, lit(i64::MAX), lit(1))));
         assert_eq!(evaluate(&main_returning(e)), Outcome::Value(42));
+    }
+
+    #[test]
+    fn and_or_stop_at_the_deciding_operand_and_xor_evaluates_both() {
+        let (t, f) = (Expr::Bool(true), Expr::Bool(false));
+        let trap = Expr::Cmp(Cmp::Gt, Box::new(bin(Arith::Add, lit(i64::MAX), lit(1))), Box::new(lit(0)));
+        for form in [Form::Punct, Form::Word, Form::Call] {
+            // None is a trap.
+            let run = |op, a: &Expr, b: &Expr| {
+                let c = Expr::Logic(op, form, Box::new(a.clone()), Box::new(b.clone()));
+                match evaluate(&main_returning(Expr::Tern(Box::new(c), Box::new(lit(1)), Box::new(lit(0))))) {
+                    Outcome::Value(v) => Some(v == 1),
+                    _ => None,
+                }
+            };
+            for (a, b) in [(false, false), (false, true), (true, false), (true, true)] {
+                let (x, y) = (Expr::Bool(a), Expr::Bool(b));
+                assert_eq!(run(Logic::And, &x, &y), Some(a && b));
+                assert_eq!(run(Logic::Or, &x, &y), Some(a || b));
+                assert_eq!(run(Logic::Xor, &x, &y), Some(a != b));
+            }
+            assert_eq!([run(Logic::And, &f, &trap), run(Logic::And, &t, &trap), run(Logic::And, &trap, &f)], [Some(false), None, None]);
+            assert_eq!([run(Logic::Or, &t, &trap), run(Logic::Or, &f, &trap), run(Logic::Or, &trap, &t)], [Some(true), None, None]);
+            assert_eq!([run(Logic::Xor, &t, &trap), run(Logic::Xor, &f, &trap)], [None, None]);
+        }
+    }
+
+    #[test]
+    fn boolean_operators_print_in_each_spelling() {
+        let v = |n: &str| Expr::Var(n.into());
+        let l = |op, form, a, b| Expr::Logic(op, form, Box::new(a), Box::new(b));
+        let p = |e: Expr| print_expr(&e, Parens::Arith);
+        assert_eq!(p(l(Logic::Or, Form::Punct, l(Logic::And, Form::Punct, v("a"), v("b")), v("c"))), "(a && b) || c");
+        assert_eq!(
+            p(l(Logic::Xor, Form::Word, l(Logic::And, Form::Word, v("a"), v("b")), l(Logic::Or, Form::Call, v("c"), v("d")))),
+            "(a and b) xor Or(c, d)"
+        );
+        assert_eq!(p(l(Logic::Xor, Form::Call, l(Logic::Xor, Form::Punct, v("a"), v("b")), v("c"))), "Xor(a ^^ b, c)");
+        assert_eq!(p(Expr::Not(Box::new(l(Logic::And, Form::Call, v("a"), v("b"))))), "!And(a, b)");
     }
 
     #[test]

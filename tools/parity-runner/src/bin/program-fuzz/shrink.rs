@@ -188,7 +188,7 @@ mod tests {
     fn has_mul(e: &Expr) -> bool {
         match e {
             Expr::Bin(crate::lang::Arith::Mul, ..) => true,
-            Expr::Bin(_, a, b) | Expr::Cmp(_, a, b) => has_mul(a) || has_mul(b),
+            Expr::Bin(_, a, b) | Expr::Cmp(_, a, b) | Expr::Logic(_, _, a, b) => has_mul(a) || has_mul(b),
             Expr::Neg(x) | Expr::Not(x) => has_mul(x),
             Expr::Tern(c, a, b) => has_mul(c) || has_mul(a) || has_mul(b),
             Expr::Call(_, args) => args.iter().any(has_mul),
