@@ -23,6 +23,8 @@ Options: `--only java,llvm`, `--case relative/`, `--jobs 4`, `--json results.jso
 
 ## Adapters
 
-`steps` are commands. The first is the compiler; if it fails, the program was rejected. A later failure is a crash. The last line printed must be the result of `main()`. Placeholders: `{ENTRY}`, `{RELATIVE_ENTRY}`, `{ROOT}`, `{DEP}`, `{OUT}`. Set `interpreted` when a single command compiles and runs, and `artifact` to check that nothing is written after a rejection.
+`steps` are commands. The first is the compiler; if it fails, the program was rejected. A later failure is a crash. The last line printed must be the result of `main()`. Placeholders: `{ENTRY}`, `{RELATIVE_ENTRY}`, `{ROOT}`, `{OUT}`. Set `interpreted` when a single command compiles and runs, and `artifact` to check that nothing is written after a rejection.
 
-The path rules come from `language/import-path-resolution-v1.md` in atto-spec. The `[dependencies]` table used by the package cases is a placeholder, because the spec does not define one yet; no compiler passes those cases today.
+The path rules come from `language/import-path-resolution-v1.md` in atto-spec, the package rules from `language/package-dependencies-v1.md`, and default namespaces and re-exports from `language/default-namespace-and-reexports-v1.md`.
+
+A case's `siblings` are folders written beside the app, for path dependencies.

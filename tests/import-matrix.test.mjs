@@ -1,7 +1,7 @@
 // Tests the runner with fake compilers; says nothing about real ones.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import cases from '../fixtures/import-matrix-v1/cases.mjs';
+import cases, { treeDigest } from '../fixtures/import-matrix-v1/cases.mjs';
 import { BAD, classify, runMatrix, settle } from '../tools/import-matrix.mjs';
 
 const byId = new Map(cases.map((c) => [c.id, c]));
@@ -52,4 +52,13 @@ test('a missing compiler and a bad artifact are failures, not gaps', async () =>
   for (const steps of [[['/no/such/compiler']], [['true'], ['false']]]) {
     assert.ok(Object.values(await outcomes({ steps })).every((o) => BAD.has(o)));
   }
+});
+
+test('the locked cases use the tree digest of the spec', () => {
+  // The vector in atto-spec conformance/package-dependencies-v1.json.
+  assert.equal(treeDigest({
+    'src/lib.atto': 'pub fnc one(): int { return 1; }\n',
+    '.atto.pkg.toml': '[package]\nname = "@acme/net/http"\nversion = "1.4.2"\n',
+    'src-x.atto': '',
+  }), '9bc47db30d91885316588834fd9731f5fe13cbd92344ca55af168bf1c345880e');
 });
