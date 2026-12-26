@@ -1,0 +1,19 @@
+name: Import matrix runner
+on:
+  pull_request:
+    paths:
+      - "fixtures/import-matrix-v1/**"
+      - "tools/import-matrix.mjs"
+      - "tools/run-wasm-main.mjs"
+      - "tests/import-matrix.test.mjs"
+      - ".github/workflows/import-matrix.yml"
+permissions:
+  contents: read
+jobs:
+  runner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # Tests the runner with fake compilers. It runs no real compiler.
+      - run: node --test tests/import-matrix.test.mjs
