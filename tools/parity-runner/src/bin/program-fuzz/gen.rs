@@ -30,11 +30,23 @@ pub struct Choices {
 
 impl Choices {
     pub fn seeded(seed: u64) -> Self {
-        Self { prng: Some(SplitMix64::new(seed)), replay: None, i: 0, record: Vec::new(), spans: Vec::new() }
+        Self {
+            prng: Some(SplitMix64::new(seed)),
+            replay: None,
+            i: 0,
+            record: Vec::new(),
+            spans: Vec::new(),
+        }
     }
 
     pub fn replay(seq: Vec<u64>) -> Self {
-        Self { prng: None, replay: Some(seq), i: 0, record: Vec::new(), spans: Vec::new() }
+        Self {
+            prng: None,
+            replay: Some(seq),
+            i: 0,
+            record: Vec::new(),
+            spans: Vec::new(),
+        }
     }
 
     pub fn draw(&mut self, n: u64) -> u64 {
@@ -100,15 +112,38 @@ impl Choices {
 /// floor(sqrt(i64::MAX)), 2^31 and 2^32 catch 32-bit truncation, 2^62 and
 /// MAX catch overflow detection.
 const EDGES: [i64; 20] = [
-    1, 2, 7, 42, 127, 128, 255, 256, 65535, 65536, 2147483647, 2147483648, 4294967295, 4294967296,
-    3037000499, 3037000500, 4611686018427387903, 4611686018427387904, 9223372036854775806,
+    1,
+    2,
+    7,
+    42,
+    127,
+    128,
+    255,
+    256,
+    65535,
+    65536,
+    2147483647,
+    2147483648,
+    4294967295,
+    4294967296,
+    3037000499,
+    3037000500,
+    4611686018427387903,
+    4611686018427387904,
+    9223372036854775806,
     9223372036854775807,
 ];
 
 /// Shapes to stop generating once they are a known, triaged finding.
 pub const KNOWN_SHAPES: [(&str, &str); 2] = [
-    ("cond-ternary", "a ternary anywhere inside an `if` condition"),
-    ("else-leading-if", "an `else` branch whose first statement is an `if`"),
+    (
+        "cond-ternary",
+        "a ternary anywhere inside an `if` condition",
+    ),
+    (
+        "else-leading-if",
+        "an `else` branch whose first statement is an `if`",
+    ),
 ];
 
 #[derive(Clone, Debug)]
@@ -124,7 +159,15 @@ pub struct GenConfig {
 
 impl Default for GenConfig {
     fn default() -> Self {
-        Self { max_helpers: 4, max_params: 3, max_stmts: 5, max_expr_depth: 4, max_if_depth: 2, max_fuel: 6, avoid: Vec::new() }
+        Self {
+            max_helpers: 4,
+            max_params: 3,
+            max_stmts: 5,
+            max_expr_depth: 4,
+            max_if_depth: 2,
+            max_fuel: 6,
+            avoid: Vec::new(),
+        }
     }
 }
 
@@ -135,7 +178,10 @@ impl GenConfig {
                 return Err(format!("unknown --avoid shape {a}"));
             }
         }
-        Ok(Self { avoid, ..Self::default() })
+        Ok(Self {
+            avoid,
+            ..Self::default()
+        })
     }
     fn avoids(&self, shape: &str) -> bool {
         self.avoid.iter().any(|a| a == shape)
@@ -232,7 +278,11 @@ impl Gen<'_> {
                 }
                 2 => Expr::Not(sub(self, Ty::Bool)),
                 3 => {
-                    let op = if self.ch.draw(2) != 0 { Cmp::Ne } else { Cmp::Eq };
+                    let op = if self.ch.draw(2) != 0 {
+                        Cmp::Ne
+                    } else {
+                        Cmp::Eq
+                    };
                     Expr::Cmp(op, sub(self, Ty::Bool), sub(self, Ty::Bool))
                 }
                 4 => self.tern(t, depth, scope),
@@ -274,7 +324,10 @@ impl Gen<'_> {
         }
         let v = lets[self.ch.index(lets.len())].clone();
         let d = self.expr_depth();
-        Some(Stmt::Assign { name: v.name, e: self.expr(v.t, d, scope) })
+        Some(Stmt::Assign {
+            name: v.name,
+            e: self.expr(v.t, d, scope),
+        })
     }
 
     fn branch(&mut self, scope: &Scope, if_depth: u32) -> Vec<Stmt> {
@@ -299,13 +352,20 @@ impl Gen<'_> {
     fn if_stmt(&mut self, scope: &Scope, if_depth: u32) -> Option<Stmt> {
         let d = self.expr_depth();
         let c = if self.cfg.avoids("cond-ternary") {
-            let cond_scope = Scope { no_tern: true, ..scope.clone() };
+            let cond_scope = Scope {
+                no_tern: true,
+                ..scope.clone()
+            };
             self.expr(Ty::Bool, d, &cond_scope)
         } else {
             self.expr(Ty::Bool, d, scope)
         };
         let then = self.branch(scope, if_depth);
-        let mut els = if self.ch.draw(2) != 0 { Some(self.branch(scope, if_depth)) } else { None };
+        let mut els = if self.ch.draw(2) != 0 {
+            Some(self.branch(scope, if_depth))
+        } else {
+            None
+        };
         if let Some(e) = els.as_mut() {
             if self.cfg.avoids("else-leading-if") {
                 while matches!(e.first(), Some(Stmt::If { .. })) {
@@ -316,7 +376,11 @@ impl Gen<'_> {
         if then.is_empty() {
             return None;
         }
-        Some(Stmt::If { c, then, els: els.filter(|e| !e.is_empty()) })
+        Some(Stmt::If {
+            c,
+            then,
+            els: els.filter(|e| !e.is_empty()),
+        })
     }
 
     /// Declarations live at the top level of a body; branches only assign,
@@ -339,7 +403,13 @@ impl Gen<'_> {
                     let d = self.expr_depth();
                     let e = self.expr(t, d, scope);
                     let annot = self.ch.draw(2) == 1;
-                    out.push(Stmt::Decl { mutable, name: name.clone(), t, annot, e });
+                    out.push(Stmt::Decl {
+                        mutable,
+                        name: name.clone(),
+                        t,
+                        annot,
+                        e,
+                    });
                     scope.vars.push(VarInfo { name, t, mutable });
                 }
                 2 => out.extend(self.assign(scope)),
@@ -356,7 +426,11 @@ impl Gen<'_> {
         let mut args = Vec::new();
         for (i, p) in sig.params.iter().enumerate() {
             if i == 0 {
-                args.push(Expr::Bin(Arith::Sub, Box::new(Expr::Var("fuel".into())), Box::new(Expr::Lit(1))));
+                args.push(Expr::Bin(
+                    Arith::Sub,
+                    Box::new(Expr::Var("fuel".into())),
+                    Box::new(Expr::Lit(1)),
+                ));
             } else {
                 let d = self.expr_depth();
                 args.push(self.expr(*p, d, scope));
@@ -405,9 +479,21 @@ impl Gen<'_> {
             self.ch.end(start);
         }
         let ret = if self.ch.one_in(4) { Ty::Bool } else { Ty::Int };
-        let sig = Sig { name: format!("f{h}"), params: params.iter().map(|p| p.1).collect(), ret, recursive };
+        let sig = Sig {
+            name: format!("f{h}"),
+            params: params.iter().map(|p| p.1).collect(),
+            ret,
+            recursive,
+        };
         let mut scope = Scope {
-            vars: params.iter().map(|(n, t)| VarInfo { name: n.clone(), t: *t, mutable: false }).collect(),
+            vars: params
+                .iter()
+                .map(|(n, t)| VarInfo {
+                    name: n.clone(),
+                    t: *t,
+                    mutable: false,
+                })
+                .collect(),
             callable: sigs.to_vec(),
             no_tern: false,
         };
@@ -417,14 +503,25 @@ impl Gen<'_> {
             // a guarded return.
             let d = self.expr_depth();
             let e = self.expr(ret, d, &scope);
-            let c = Expr::Cmp(Cmp::Lt, Box::new(Expr::Var("fuel".into())), Box::new(Expr::Lit(1)));
+            let c = Expr::Cmp(
+                Cmp::Lt,
+                Box::new(Expr::Var("fuel".into())),
+                Box::new(Expr::Lit(1)),
+            );
             body.push(Stmt::Guard { c, e });
             self.recursive_result(&sig, &scope)
         } else {
             let d = self.expr_depth();
             self.expr(ret, d, &scope)
         };
-        Func { name: sig.name, params, ret, recursive, body, result }
+        Func {
+            name: sig.name,
+            params,
+            ret,
+            recursive,
+            body,
+            result,
+        }
     }
 }
 
@@ -439,14 +536,30 @@ pub fn generate(ch: &mut Choices, cfg: &GenConfig) -> Program {
             break;
         }
         let f = g.helper(h, &sigs);
-        sigs.push(Sig { name: f.name.clone(), params: f.params.iter().map(|p| p.1).collect(), ret: f.ret, recursive: f.recursive });
+        sigs.push(Sig {
+            name: f.name.clone(),
+            params: f.params.iter().map(|p| p.1).collect(),
+            ret: f.ret,
+            recursive: f.recursive,
+        });
         fns.push(f);
         g.ch.end(start);
     }
-    let mut scope = Scope { vars: Vec::new(), callable: sigs, no_tern: false };
+    let mut scope = Scope {
+        vars: Vec::new(),
+        callable: sigs,
+        no_tern: false,
+    };
     let body = g.body(&mut scope);
     let d = g.expr_depth();
     let result = g.expr(Ty::Int, d, &scope);
-    fns.push(Func { name: "main".into(), params: Vec::new(), ret: Ty::Int, recursive: false, body, result });
+    fns.push(Func {
+        name: "main".into(),
+        params: Vec::new(),
+        ret: Ty::Int,
+        recursive: false,
+        body,
+        result,
+    });
     Program { fns }
 }
