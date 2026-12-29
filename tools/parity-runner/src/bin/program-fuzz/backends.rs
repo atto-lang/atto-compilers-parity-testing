@@ -22,8 +22,19 @@ use std::time::{Duration, Instant};
 use crate::lang::Outcome;
 
 /// The parity runner's backend names (src/main.rs BACKENDS).
-const TEMPLATE_BACKENDS: [&str; 11] =
-    ["llvm", "java", "wasm", "dotnet", "forge", "cranelift", "js", "rs", "hdl", "realtime", "atto"];
+const TEMPLATE_BACKENDS: [&str; 11] = [
+    "llvm",
+    "java",
+    "wasm",
+    "dotnet",
+    "forge",
+    "cranelift",
+    "js",
+    "rs",
+    "hdl",
+    "realtime",
+    "atto",
+];
 const TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_CAPTURE_BYTES: usize = 1024 * 1024;
 
@@ -56,9 +67,19 @@ impl Obs {
 }
 
 pub enum Kind {
-    Rs { attoc: PathBuf, node: String, runner: PathBuf },
-    Llvm { llvmc: PathBuf, clang: String },
-    Template { compile: String, run: String },
+    Rs {
+        attoc: PathBuf,
+        node: String,
+        runner: PathBuf,
+    },
+    Llvm {
+        llvmc: PathBuf,
+        clang: String,
+    },
+    Template {
+        compile: String,
+        run: String,
+    },
 }
 
 pub struct Backend {
@@ -83,15 +104,29 @@ impl Backend {
             return Obs::Infra(format!("write source: {e}"));
         }
         match &self.kind {
-            Kind::Rs { attoc, node, runner } => observe_rs(attoc, node, runner, &src, dir),
+            Kind::Rs {
+                attoc,
+                node,
+                runner,
+            } => observe_rs(attoc, node, runner, &src, dir),
             Kind::Llvm { llvmc, clang } => observe_llvm(llvmc, clang, &src, dir),
-            Kind::Template { compile, run } => observe_template(&self.name, compile, run, &src, expected, dir),
+            Kind::Template { compile, run } => {
+                observe_template(&self.name, compile, run, &src, expected, dir)
+            }
         }
     }
 }
 
 fn safe(s: &str) -> String {
-    s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
+    s.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
 }
 
 // ------------------------------------------------------------ process runner
@@ -124,10 +159,22 @@ fn read_bounded(mut pipe: impl Read) -> (Vec<u8>, bool) {
 /// Like the parity runner's `invoke`: own process group, bounded capture,
 /// and a timeout that kills the whole group.
 pub fn run(argv: &[String], cwd: &Path) -> Run {
-    let fail = |m: String| Run { code: None, signal: None, stdout: String::new(), stderr: String::new(), failure: Some(m) };
-    let Some((prog, args)) = argv.split_first() else { return fail("empty command".into()) };
+    let fail = |m: String| Run {
+        code: None,
+        signal: None,
+        stdout: String::new(),
+        stderr: String::new(),
+        failure: Some(m),
+    };
+    let Some((prog, args)) = argv.split_first() else {
+        return fail("empty command".into());
+    };
     let mut cmd = Command::new(prog);
-    cmd.args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -189,11 +236,20 @@ pub fn run(argv: &[String], cwd: &Path) -> Run {
 }
 
 fn first_line(s: &str) -> String {
-    s.trim().lines().next().unwrap_or("").chars().take(300).collect()
+    s.trim()
+        .lines()
+        .next()
+        .unwrap_or("")
+        .chars()
+        .take(300)
+        .collect()
 }
 
 fn argv(parts: &[&dyn AsRef<std::ffi::OsStr>]) -> Vec<String> {
-    parts.iter().map(|p| p.as_ref().to_string_lossy().into_owned()).collect()
+    parts
+        .iter()
+        .map(|p| p.as_ref().to_string_lossy().into_owned())
+        .collect()
 }
 
 fn signal_name(sig: i32) -> String {
@@ -227,7 +283,13 @@ fn observe_rs(attoc: &Path, node: &str, runner: &Path, src: &Path, dir: &Path) -
     match c.code {
         Some(0) => {}
         Some(1) => return Obs::Reject(first_line(&c.stderr)),
-        _ => return Obs::Infra(format!("attoc exit {:?}: {}", c.code, first_line(&c.stderr))),
+        _ => {
+            return Obs::Infra(format!(
+                "attoc exit {:?}: {}",
+                c.code,
+                first_line(&c.stderr)
+            ))
+        }
     }
     // The guest runner insists on a canonical absolute path.
     let wasm = match fs::canonicalize(&wasm) {
@@ -271,14 +333,23 @@ fn observe_llvm(llvmc: &Path, clang: &str, src: &Path, dir: &Path) -> Obs {
     if !c.stdout.contains("@__oreslang_guest_main") {
         return Obs::Infra("IR has no @__oreslang_guest_main".into());
     }
-    let ir = c.stdout.replacen("define i32 @main()", "define i32 @__atto_ir_main()", 1);
-    let (ll, drv, exe) = (dir.join("llvm.ll"), dir.join("driver.c"), dir.join("llvm.exe"));
+    let ir = c
+        .stdout
+        .replacen("define i32 @main()", "define i32 @__atto_ir_main()", 1);
+    let (ll, drv, exe) = (
+        dir.join("llvm.ll"),
+        dir.join("driver.c"),
+        dir.join("llvm.exe"),
+    );
     if let Err(e) = fs::write(&ll, ir).and_then(|_| fs::write(&drv, DRIVER)) {
         return Obs::Infra(format!("write IR: {e}"));
     }
     let l = run(&argv(&[&clang, &"-w", &"-O0", &ll, &drv, &"-o", &exe]), dir);
     if l.failure.is_some() || l.code != Some(0) {
-        return Obs::Infra(format!("clang: {}", l.failure.unwrap_or_else(|| first_line(&l.stderr))));
+        return Obs::Infra(format!(
+            "clang: {}",
+            l.failure.unwrap_or_else(|| first_line(&l.stderr))
+        ));
     }
     let x = run(&argv(&[&exe]), dir);
     if let Some(f) = x.failure {
@@ -314,7 +385,12 @@ fn libc_sigill() -> i32 {
 
 // ------------------------------------------------------- template backends
 
-fn expand(template: &str, source: &Path, artifact: &Path, workdir: &Path) -> Result<Vec<String>, String> {
+fn expand(
+    template: &str,
+    source: &Path,
+    artifact: &Path,
+    workdir: &Path,
+) -> Result<Vec<String>, String> {
     let parts = shell_words::split(template).map_err(|e| e.to_string())?;
     Ok(parts
         .into_iter()
@@ -326,7 +402,14 @@ fn expand(template: &str, source: &Path, artifact: &Path, workdir: &Path) -> Res
         .collect())
 }
 
-fn observe_template(name: &str, compile: &str, run_t: &str, src: &Path, expected: &Outcome, dir: &Path) -> Obs {
+fn observe_template(
+    name: &str,
+    compile: &str,
+    run_t: &str,
+    src: &Path,
+    expected: &Outcome,
+    dir: &Path,
+) -> Obs {
     let artifact = dir.join(format!("{}.program", safe(name)));
     let c = match expand(compile, src, &artifact, dir) {
         Ok(a) => run(&a, dir),
@@ -337,8 +420,20 @@ fn observe_template(name: &str, compile: &str, run_t: &str, src: &Path, expected
     }
     match c.code {
         Some(0) => {}
-        Some(125) | None => return Obs::Infra(format!("compile exit {:?}: {}", c.code, first_line(&c.stderr))),
-        Some(_) => return Obs::Reject(first_line(if c.stderr.trim().is_empty() { &c.stdout } else { &c.stderr })),
+        Some(125) | None => {
+            return Obs::Infra(format!(
+                "compile exit {:?}: {}",
+                c.code,
+                first_line(&c.stderr)
+            ))
+        }
+        Some(_) => {
+            return Obs::Reject(first_line(if c.stderr.trim().is_empty() {
+                &c.stdout
+            } else {
+                &c.stderr
+            }))
+        }
     }
     let r = match expand(run_t, src, &artifact, dir) {
         Ok(a) => run(&a, dir),
@@ -360,7 +455,12 @@ fn observe_template(name: &str, compile: &str, run_t: &str, src: &Path, expected
 
 fn sha256_file(path: &Path) -> Option<String> {
     let bytes = fs::read(path).ok()?;
-    Some(Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect())
+    Some(
+        Sha256::digest(&bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    )
 }
 
 fn workspace_root() -> PathBuf {
@@ -376,9 +476,12 @@ pub fn discover() -> Vec<Backend> {
     let mut out = Vec::new();
     let ws = workspace_root();
     let attoc = env::var_os("ATTOC").map(PathBuf::from).or_else(|| {
-        [ws.join("atto-source.rs/target/release/attoc"), ws.join("atto-source.rs/target/debug/attoc")]
-            .into_iter()
-            .find(|p| p.is_file())
+        [
+            ws.join("atto-source.rs/target/release/attoc"),
+            ws.join("atto-source.rs/target/debug/attoc"),
+        ]
+        .into_iter()
+        .find(|p| p.is_file())
     });
     let runner = repo_root().join("tools/guest/run-wasm-i64.mjs");
     if let Some(attoc) = attoc.filter(|p| p.is_file()) {
@@ -387,22 +490,34 @@ pub fn discover() -> Vec<Backend> {
                 name: "rs".into(),
                 tool: attoc.to_string_lossy().into_owned(),
                 tool_sha256: sha256_file(&attoc),
-                kind: Kind::Rs { attoc, node: env::var("NODE").unwrap_or_else(|_| "node".into()), runner },
+                kind: Kind::Rs {
+                    attoc,
+                    node: env::var("NODE").unwrap_or_else(|_| "node".into()),
+                    runner,
+                },
             });
         }
     }
-    let llvmc = env::var_os("ATTO_LLVMC").map(PathBuf::from).unwrap_or_else(|| ws.join("atto-source.llvm/build/oreslang-llvmc"));
+    let llvmc = env::var_os("ATTO_LLVMC")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| ws.join("atto-source.llvm/build/oreslang-llvmc"));
     if llvmc.is_file() {
         out.push(Backend {
             name: "llvm".into(),
             tool: llvmc.to_string_lossy().into_owned(),
             tool_sha256: sha256_file(&llvmc),
-            kind: Kind::Llvm { llvmc, clang: env::var("CLANG").unwrap_or_else(|_| "clang".into()) },
+            kind: Kind::Llvm {
+                llvmc,
+                clang: env::var("CLANG").unwrap_or_else(|_| "clang".into()),
+            },
         });
     }
     for b in TEMPLATE_BACKENDS {
         let up = b.to_ascii_uppercase();
-        if let (Ok(compile), Ok(run)) = (env::var(format!("ORES_PARITY_{up}_COMPILE")), env::var(format!("ORES_PARITY_{up}_RUN"))) {
+        if let (Ok(compile), Ok(run)) = (
+            env::var(format!("ORES_PARITY_{up}_COMPILE")),
+            env::var(format!("ORES_PARITY_{up}_RUN")),
+        ) {
             out.push(Backend {
                 name: format!("{b}.tpl"),
                 tool: compile.clone(),
@@ -419,8 +534,14 @@ pub fn select(all: Vec<Backend>, names: Option<&[String]>) -> Result<Vec<Backend
     for n in names {
         if !all.iter().any(|b| &b.name == n) {
             let have: Vec<&str> = all.iter().map(|b| b.name.as_str()).collect();
-            return Err(format!("backend {n} is not available on this host (available: {})", have.join(", ")));
+            return Err(format!(
+                "backend {n} is not available on this host (available: {})",
+                have.join(", ")
+            ));
         }
     }
-    Ok(all.into_iter().filter(|b| names.contains(&b.name)).collect())
+    Ok(all
+        .into_iter()
+        .filter(|b| names.contains(&b.name))
+        .collect())
 }

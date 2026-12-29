@@ -79,7 +79,14 @@ pub fn shrink_choices(
     };
     macro_rules! attempt {
         ($cand:expr) => {
-            try_candidate($cand, &mut best, &mut best_spans, &mut executed, &mut candidates, &mut accepted)
+            try_candidate(
+                $cand,
+                &mut best,
+                &mut best_spans,
+                &mut executed,
+                &mut candidates,
+                &mut accepted,
+            )
         };
     }
 
@@ -95,8 +102,11 @@ pub fn shrink_choices(
         let mut hit = true;
         while hit && !exhausted!() {
             hit = false;
-            let mut order: Vec<(usize, usize)> =
-                best_spans.iter().copied().filter(|(a, b)| b - a <= size_cap).collect();
+            let mut order: Vec<(usize, usize)> = best_spans
+                .iter()
+                .copied()
+                .filter(|(a, b)| b - a <= size_cap)
+                .collect();
             order.sort_by(|x, y| (y.1 - y.0).cmp(&(x.1 - x.0)));
             for &(a, b) in &order {
                 size_cap = b - a;
@@ -175,7 +185,12 @@ pub fn shrink_choices(
             i += 1;
         }
     }
-    Shrunk { choices: best, executed, candidates, accepted }
+    Shrunk {
+        choices: best,
+        executed,
+        candidates,
+        accepted,
+    }
 }
 
 #[cfg(test)]
@@ -222,10 +237,18 @@ mod tests {
                 let q = generate(&mut c, &cfg);
                 let executed = seen.insert(print_program(&q, Parens::Arith, &[]));
                 let ok = has_mul(&q.fns.last().unwrap().result);
-                Verdict { interesting: ok.then(|| (c.record.clone(), c.spans.clone())), executed }
+                Verdict {
+                    interesting: ok.then(|| (c.record.clone(), c.spans.clone())),
+                    executed,
+                }
             });
             let q = generate(&mut Choices::replay(res.choices), &cfg);
-            assert_eq!(print_program(&q, Parens::Arith, &[]), "pub fnc main(): int {\n  return 0 * 0;\n}\n", "case {}", i - 1);
+            assert_eq!(
+                print_program(&q, Parens::Arith, &[]),
+                "pub fnc main(): int {\n  return 0 * 0;\n}\n",
+                "case {}",
+                i - 1
+            );
             shrunk += 1;
         }
     }

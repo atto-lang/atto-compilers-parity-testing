@@ -91,11 +91,27 @@ pub enum Expr {
 
 #[derive(Clone, Debug)]
 pub enum Stmt {
-    Decl { mutable: bool, name: String, t: Ty, annot: bool, e: Expr },
-    Assign { name: String, e: Expr },
-    If { c: Expr, then: Vec<Stmt>, els: Option<Vec<Stmt>> },
+    Decl {
+        mutable: bool,
+        name: String,
+        t: Ty,
+        annot: bool,
+        e: Expr,
+    },
+    Assign {
+        name: String,
+        e: Expr,
+    },
+    If {
+        c: Expr,
+        then: Vec<Stmt>,
+        els: Option<Vec<Stmt>>,
+    },
     /// `if c then return e; fi`
-    Guard { c: Expr, e: Expr },
+    Guard {
+        c: Expr,
+        e: Expr,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -156,7 +172,8 @@ struct Eval<'a> {
 }
 
 fn checked(v: Option<i64>, what: &str) -> Result<Val, Stop> {
-    v.map(Val::I).ok_or_else(|| Stop::Trap(format!("overflow in {what}")))
+    v.map(Val::I)
+        .ok_or_else(|| Stop::Trap(format!("overflow in {what}")))
 }
 
 impl<'a> Eval<'a> {
@@ -207,7 +224,11 @@ impl<'a> Eval<'a> {
     }
 
     /// Ok(Some(v)) is a guard return.
-    fn stmts(&mut self, list: &[Stmt], env: &mut HashMap<String, Val>) -> Result<Option<Val>, Stop> {
+    fn stmts(
+        &mut self,
+        list: &[Stmt],
+        env: &mut HashMap<String, Val>,
+    ) -> Result<Option<Val>, Stop> {
         for s in list {
             match s {
                 Stmt::Decl { name, e, .. } | Stmt::Assign { name, e } => {
@@ -285,7 +306,10 @@ impl Parens {
 }
 
 fn atomic(e: &Expr) -> bool {
-    matches!(e, Expr::Lit(_) | Expr::Bool(_) | Expr::Var(_) | Expr::Call(..))
+    matches!(
+        e,
+        Expr::Lit(_) | Expr::Bool(_) | Expr::Var(_) | Expr::Call(..)
+    )
 }
 
 fn wrap(e: &Expr, mode: Parens) -> String {
@@ -340,10 +364,23 @@ fn print_stmts(list: &[Stmt], indent: usize, mode: Parens, out: &mut Vec<String>
     let pad = "  ".repeat(indent);
     for s in list {
         match s {
-            Stmt::Decl { mutable, name, t, annot, e } => {
+            Stmt::Decl {
+                mutable,
+                name,
+                t,
+                annot,
+                e,
+            } => {
                 let kw = if *mutable { "let" } else { "val" };
-                let annot = if *annot { format!(": {}", t.name()) } else { String::new() };
-                out.push(format!("{pad}{kw} {name}{annot} = {};", print_expr(e, mode)));
+                let annot = if *annot {
+                    format!(": {}", t.name())
+                } else {
+                    String::new()
+                };
+                out.push(format!(
+                    "{pad}{kw} {name}{annot} = {};",
+                    print_expr(e, mode)
+                ));
             }
             Stmt::Assign { name, e } => out.push(format!("{pad}{name} = {};", print_expr(e, mode))),
             Stmt::If { c, then, els } => {
@@ -367,9 +404,18 @@ fn print_stmts(list: &[Stmt], indent: usize, mode: Parens, out: &mut Vec<String>
 pub fn print_program(p: &Program, mode: Parens, header: &[String]) -> String {
     let mut out: Vec<String> = header.iter().map(|h| format!("// {h}")).collect();
     for f in &p.fns {
-        let params: Vec<String> = f.params.iter().map(|(n, t)| format!("{} {n}", t.name())).collect();
+        let params: Vec<String> = f
+            .params
+            .iter()
+            .map(|(n, t)| format!("{} {n}", t.name()))
+            .collect();
         let public = if f.name == "main" { "pub " } else { "" };
-        out.push(format!("{public}fnc {}({}): {} {{", f.name, params.join(", "), f.ret.name()));
+        out.push(format!(
+            "{public}fnc {}({}): {} {{",
+            f.name,
+            params.join(", "),
+            f.ret.name()
+        ));
         print_stmts(&f.body, 1, mode, &mut out);
         out.push(format!("  return {};", print_expr(&f.result, mode)));
         out.push("}".into());
@@ -416,35 +462,90 @@ mod tests {
     }
     fn main_returning(e: Expr) -> Program {
         Program {
-            fns: vec![Func { name: "main".into(), params: vec![], ret: Ty::Int, recursive: false, body: vec![], result: e }],
+            fns: vec![Func {
+                name: "main".into(),
+                params: vec![],
+                ret: Ty::Int,
+                recursive: false,
+                body: vec![],
+                result: e,
+            }],
         }
     }
 
     #[test]
     fn traps_on_checked_overflow_and_nowhere_else() {
-        assert!(matches!(evaluate(&main_returning(bin(Arith::Add, lit(i64::MAX), lit(1)))), Outcome::Trap(_)));
-        assert_eq!(evaluate(&main_returning(bin(Arith::Mul, lit(3037000499), lit(3037000499)))), Outcome::Value(9223372030926249001));
-        assert!(matches!(evaluate(&main_returning(bin(Arith::Mul, lit(3037000500), lit(3037000500)))), Outcome::Trap(_)));
+        assert!(matches!(
+            evaluate(&main_returning(bin(Arith::Add, lit(i64::MAX), lit(1)))),
+            Outcome::Trap(_)
+        ));
+        assert_eq!(
+            evaluate(&main_returning(bin(
+                Arith::Mul,
+                lit(3037000499),
+                lit(3037000499)
+            ))),
+            Outcome::Value(9223372030926249001)
+        );
+        assert!(matches!(
+            evaluate(&main_returning(bin(
+                Arith::Mul,
+                lit(3037000500),
+                lit(3037000500)
+            ))),
+            Outcome::Trap(_)
+        ));
         let min = bin(Arith::Sub, Expr::Neg(Box::new(lit(i64::MAX))), lit(1));
-        assert_eq!(evaluate(&main_returning(min.clone())), Outcome::Value(i64::MIN));
-        assert!(matches!(evaluate(&main_returning(Expr::Neg(Box::new(min)))), Outcome::Trap(_)));
+        assert_eq!(
+            evaluate(&main_returning(min.clone())),
+            Outcome::Value(i64::MIN)
+        );
+        assert!(matches!(
+            evaluate(&main_returning(Expr::Neg(Box::new(min)))),
+            Outcome::Trap(_)
+        ));
     }
 
     #[test]
     fn ternary_evaluates_only_the_chosen_arm() {
-        let e = Expr::Tern(Box::new(Expr::Bool(true)), Box::new(lit(42)), Box::new(bin(Arith::Add, lit(i64::MAX), lit(1))));
+        let e = Expr::Tern(
+            Box::new(Expr::Bool(true)),
+            Box::new(lit(42)),
+            Box::new(bin(Arith::Add, lit(i64::MAX), lit(1))),
+        );
         assert_eq!(evaluate(&main_returning(e)), Outcome::Value(42));
     }
 
     #[test]
     fn arith_parens_keep_meaning() {
         let m = Parens::Arith;
-        assert_eq!(print_expr(&bin(Arith::Sub, lit(1), bin(Arith::Sub, lit(2), lit(3))), m), "1 - (2 - 3)");
-        assert_eq!(print_expr(&bin(Arith::Sub, bin(Arith::Sub, lit(1), lit(2)), lit(3)), m), "1 - 2 - 3");
-        assert_eq!(print_expr(&bin(Arith::Mul, bin(Arith::Add, lit(1), lit(2)), lit(3)), m), "(1 + 2) * 3");
-        assert_eq!(print_expr(&bin(Arith::Add, lit(1), bin(Arith::Mul, lit(2), lit(3))), m), "1 + 2 * 3");
-        assert_eq!(print_expr(&bin(Arith::Add, lit(1), Expr::Neg(Box::new(lit(2)))), m), "1 + (-2)");
-        assert_eq!(print_expr(&bin(Arith::Add, bin(Arith::Add, lit(1), lit(2)), lit(3)), Parens::Full), "(1 + 2) + 3");
+        assert_eq!(
+            print_expr(&bin(Arith::Sub, lit(1), bin(Arith::Sub, lit(2), lit(3))), m),
+            "1 - (2 - 3)"
+        );
+        assert_eq!(
+            print_expr(&bin(Arith::Sub, bin(Arith::Sub, lit(1), lit(2)), lit(3)), m),
+            "1 - 2 - 3"
+        );
+        assert_eq!(
+            print_expr(&bin(Arith::Mul, bin(Arith::Add, lit(1), lit(2)), lit(3)), m),
+            "(1 + 2) * 3"
+        );
+        assert_eq!(
+            print_expr(&bin(Arith::Add, lit(1), bin(Arith::Mul, lit(2), lit(3))), m),
+            "1 + 2 * 3"
+        );
+        assert_eq!(
+            print_expr(&bin(Arith::Add, lit(1), Expr::Neg(Box::new(lit(2)))), m),
+            "1 + (-2)"
+        );
+        assert_eq!(
+            print_expr(
+                &bin(Arith::Add, bin(Arith::Add, lit(1), lit(2)), lit(3)),
+                Parens::Full
+            ),
+            "(1 + 2) + 3"
+        );
     }
 
     #[test]
