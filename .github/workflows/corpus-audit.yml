@@ -16,7 +16,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           submodules: false
       - name: Prove original PR source head and committed tree
         shell: bash
