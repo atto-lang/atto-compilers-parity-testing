@@ -6,7 +6,7 @@ SoA uses two separate measures. For one row the live columns end at byte 18 and 
 
 ## Reproduce
 
-Run from this directory with Python 3, Z3's shared library, a C++17 compiler and clean source checkouts. Set FORGE and RUST to absolute repository paths. Use a disposable Rust checkout for the example.
+Run from this directory with Rust 1.88+, GNU timeout, Linux libz3.so.4, a C++17 compiler and clean source checkouts. Set FORGE and RUST to absolute repository paths. Use a disposable Rust checkout for the example.
 
 ```sh
 set -eu
@@ -14,13 +14,15 @@ test "$(git -C "$FORGE" rev-parse HEAD)" = 1b5da05febd4544188c32ebffa4f233188bb0
 test "$(git -C "$RUST" rev-parse HEAD)" = 4cb9902b8e19246c87ffd6de8a4249ac1072920f
 test "$(git hash-object "$FORGE/include/atto/array_physical_layout.hpp")" = 2a033b3d764816f54361b5d46ad9e23b8304ab97
 g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -I"$FORGE/include/atto" forge.cpp -o forge
-python3 check.py forge ./forge
-python3 prove.py
+rustc --edition 2021 check.rs -o check
+./check forge ./forge
+rustc --edition 2021 prove.rs -C link-arg=-l:libz3.so.4 -o prove
+./prove
 mkdir -p "$RUST/examples"
 test ! -e "$RUST/examples/layout_v1.rs"
 cp rust.rs "$RUST/examples/layout_v1.rs"
 cargo build --manifest-path "$RUST/Cargo.toml" --example layout_v1 --target-dir "$PWD/build"
-python3 check.py rust ./build/debug/examples/layout_v1
+./check rust ./build/debug/examples/layout_v1
 ```
 
 ## Evidence and limits
