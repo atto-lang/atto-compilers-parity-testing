@@ -112,12 +112,17 @@ def guest(d, tmp, case, source, replay=False, fail=False):
     run(*args)
     binary = work / "guest"
     cmd = [binary]
-    inp = "4\n0\n2\n" if replay else ""
+    inp = "4\n" + "0\n2\n" * 16 if replay else ""
     if opt.bindings:
         nums = [int(line) for line in sys.stdin]
         if any(not -(2**63) <= n < 2**63 for n in nums):
             raise ValueError("invalid signed integer")
         inp = "".join(f"{n}\n" for n in nums)
+
+    def check_exhaustion(*command):
+        if replay and not opt.bindings:
+            run(*command, stdin="0\n" * 17, failure="E_RESTART_LIMIT")
+
     if d == "c":
         run(
             "clang",
@@ -213,6 +218,13 @@ if(spawn){
         )
         flags = ["--supervised"] if replay else []
         cmd = ["node", repo("wasm") / "tests/actor-init/run.mjs", artifact, *flags]
+        check_exhaustion(*cmd)
+        check_exhaustion(
+            sys.executable,
+            repo("wasmtime") / "tests/actor-init/run.py",
+            artifact,
+            *flags,
+        )
         other = run(
             sys.executable,
             repo("wasmtime") / "tests/actor-init/run.py",
@@ -225,6 +237,7 @@ if(spawn){
         return other
     else:
         raise ValueError("unknown backend " + d)
+    check_exhaustion(*cmd)
     # Reject unrelated crashes and infrastructure failures.
     diagnostic = "PANIC:unreachable" if d == "c" else "E_INIT_FAILURE"
     return run(*cmd, stdin=inp, failure=diagnostic if fail else False)
@@ -275,7 +288,7 @@ def verify(d):
             ).replace("step = step; seed = 40;", "step = mark(step); seed = mark(40);"),
             "24042|49",
         ),
-        ("restart", (HERE / "restart.atto").read_text(), "44\n42\n"),
+        ("restart", (HERE / "restart.atto").read_text(), "44\n" + "42\n" * 16),
         (
             "failed",
             s.replace(

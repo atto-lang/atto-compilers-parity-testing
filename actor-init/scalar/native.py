@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import subprocess
 import os
 import platform
+import signal
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -31,18 +32,33 @@ def build(src, work):
     return cmd, output
 
 
-def guest(src):
+def guest(src, supervised=False, fault=False):
+    def execute(*command):
+        if not fault:
+            return run(*command)
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, timeout=30)
+        if TARGET == "c":
+            expected = result.returncode == 101 and b"PANIC:1" in result.stderr
+        elif TARGET == "llvm":
+            expected = result.returncode in (-signal.SIGILL, -signal.SIGTRAP)
+        else:
+            expected = result.returncode == 1 and b"integer overflow" in result.stderr
+        if not expected:
+            raise RuntimeError((command, result.returncode, result.stderr))
+
+    host = ["--restart=16"] if supervised else []
+    flags = ["-DATTO_ACTOR_RESTART_LIMIT=16"] if supervised else []
     with TemporaryDirectory() as t:
         work = Path(t).resolve()
         cmd, out = build(src, work)
         run(*cmd)
         if TARGET == "rs":
             if len(sys.argv) > 2:
-                first = run("node", sys.argv[2], out)
-                if first != run(sys.executable, sys.argv[3], out):
+                first = execute("node", sys.argv[2], out, *host)
+                if first != execute(sys.executable, sys.argv[3], out, *host):
                     raise RuntimeError("host disagreement")
                 return first
-            return run("node", HERE / "native-host.mjs", out)
+            return execute("node", HERE / "native-host.mjs", out, *host)
         binary = work / "app"
         if TARGET == "c":
             run(
@@ -50,30 +66,68 @@ def guest(src):
                 "-std=c11",
                 "-DATTO_PORTABLE_CHECKED",
                 "-Iruntime",
+                *flags,
                 out,
                 "runtime/atto_rt.c",
                 "-o",
                 binary,
             )
-        elif platform.system() == "Linux" and platform.machine() == "x86_64":
+        elif (
+            not supervised
+            and platform.system() == "Linux"
+            and platform.machine() == "x86_64"
+        ):
             run(compiler, work / "input.atto", "-o", binary)
         else:
             run(
-                "clang", "-O2", "-pthread", out, "runtime/actor_runtime.c", "-o", binary
+                "clang",
+                "-O2",
+                "-pthread",
+                *flags,
+                out,
+                "runtime/actor_runtime.c",
+                "-o",
+                binary,
             )
-        return run(binary)
+        return execute(binary)
 
 
 os.environ["CARGO_PROFILE_DEV_DEBUG"] = "0"
 run("cargo", "build", "--locked", "--bin", EXE)
 if guest(source) != b"24442":
     raise RuntimeError("effects or snapshot mismatch")
+computed = source.replace("val a =", "const ActorRef a =").replace(
+    "data.seed - data.step", "(data.seed - data.step) * 2 + 1"
+)
+if guest(computed) != b"24485":
+    raise RuntimeError("computed startup mismatch")
 two = source.replace(
     "a.send(0);",
     "val b = spawn Worker() with { init { seed = 58; step = step; } }; a.send(0); b.send(0);",
 )
 if guest(two) not in [b"2444249", b"2444942"]:
     raise RuntimeError("sibling snapshots disagree")
+# The first DATA mutates state. Each overflow discards only its own turn.
+# The two marker calls must run once, even over sixteen fresh incarnations.
+fault_pair = "a.send(9223372036854775807); a.send(2); "
+mutable = source.replace(
+    "stdio.print(self.total + mail.value);",
+    "self.total = self.total + mail.value; stdio.print(self.total);",
+)
+
+
+def replay(count):
+    return mutable.replace("a.send(0);", "a.send(4); " + fault_pair * count)
+
+
+if guest(replay(16), True) != b"24446" + b"44" * 16:
+    raise RuntimeError("startup snapshot replay mismatch")
+for src, supervised in [
+    (replay(1), False),
+    (replay(17), True),
+    (source.replace("data.seed - data.step", "data.seed + 9223372036854775807"), True),
+]:
+    guest(src, supervised, fault=True)
 bad = [
     ("step = mark(step);", "", "E_INIT_MISSING"),
     ("step = mark(step);", "extra = 1;", "E_INIT_UNKNOWN"),
@@ -105,7 +159,7 @@ for before, after, code in bad:
             raise RuntimeError((before, code, p.returncode, p.stderr))
 print(
     TARGET,
-    "ordered dynamic startup, independent snapshots and",
+    "ordered dynamic startup, independent snapshots, 16 restarts, failure limits and",
     len(bad),
     "rejections passed",
 )

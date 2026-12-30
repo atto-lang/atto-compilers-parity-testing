@@ -2,6 +2,25 @@
 
 The [proposal](https://github.com/atto-lang/atto-spec/pull/1181) gives a child one immutable startup snapshot. The caller selects every value explicitly. The child consumes its record once in on_start and keeps its own state. The [fixtures](https://github.com/atto-lang/atto-spec/pull/1182) and [Java implementation](https://github.com/atto-lang/atto-source.java/pull/3993) are the reference.
 
+## Lifecycle and supervision
+
+```atto
+const ActorRef a = spawn Worker() with {
+  init { step = mark(step); seed = mark(calculate(42)); }
+};
+```
+
+The parent evaluates the supplied expressions once in written order. The implementation binds the resulting integers by key before starting the child. Each incarnation consumes a private input record in `on_start`. It installs its own mutable state and releases the temporary record before accepting DATA. A startup fault must prevent successful readiness. Backends without a readiness future test this by preventing successful delivery. No caller variable is inherited implicitly.
+
+The direct C, LLVM and RS test mutates 42 to 46, then alternates a checked addition overflow with a message of 2. Each successful replacement must produce 44. The marker calls print 244 just once. The test also requires failure on an unsupervised overflow, the seventeenth supervised overflow and a startup overflow.
+
+* C and LLVM enable recovery with `-DATTO_ACTOR_RESTART_LIMIT=16` when compiling the host and guest together. Saved inputs occupy fixed storage per child. Only local DATA arithmetic overflow is eligible. LLVM excludes ticketed and tenant-scoped messages.
+* The browser host accepts `restartLimit` and charges retained i64 payloads against the tenant memory bound. The RS fixture and Wasmtime development hosts use `--restart=16`. Each replacement gets private memory and sequence zero. These and the C and LLVM runners keep later queued messages and discard the faulting message.
+* JS worker factories accept `restartLimit`. The Forge `SupervisedScalar` and Cranelift `SupervisedScalarV1` APIs provide single-caller supervision. All three report the failing turn to the host, which can then send to the replacement. These APIs do not expose a transferable child reference.
+* Java exercises ONE_FOR_ONE replacement with a fresh reference, waits for each previous worker to terminate and checks that memory accounting returns to baseline on shutdown. A shared parent can spawn either child kind. A private parent can spawn a private child. A private-to-shared spawn must fail the capability check.
+
+The common direct replay test covers a single initialized actor type. Nested source spawns and the isolation combinations above are tested only in Java. The experimental drivers below have separate semantics.
+
 ## Direct compiler and runtime checks
 
 Run `python3 actor-init/native.py` against sibling checkouts. To fetch the public commits and verify the exact trees listed in [local-results.json](local-results.json), use `python3 actor-init/native.py --fetch --root /tmp/atto-startup-checkouts` with a new directory. Supply `--targets llvm c rs` to limit the run. The RS case includes both hosts. These commands compile and execute code from the selected repositories. Use trusted checkouts only.
@@ -18,7 +37,7 @@ Run `python3 actor-init/native.py` against sibling checkouts. To fetch the publi
 | NET | emit-actor-csharp compiled and ran snapshot.atto plus an isolated variant | One go message per worker. NativeAOT unverified |
 | Rust | Single-use worker fused into scalar SSA, checked through run_guest | One reply. Native ELF execution requires Linux x86-64 |
 
-C, LLVM and RS share [a program with computed inputs](scalar/native.atto) and a common CLI test. Their current native syntax covers a leading actor with 1–32 required int keys, a single state assignment, integer mail and grouped spawns in pub fnc main. The checker preserves the caller expression order while the generated helper maps values to schema slots. Each backend must produce the trace 24442, keep sibling results distinct in either delivery order, and reject 11 invalid programs without writing output.
+C, LLVM and RS share [a program with computed inputs](scalar/native.atto) and a common CLI test. Their current native syntax covers a leading actor with 1–32 required int keys, a single checked state expression with parentheses, literals and addition, subtraction or multiplication, integer mail and grouped spawns in pub fnc main. The checker preserves the caller expression order while the generated helper maps values to schema slots. Each backend must produce the trace 24442, keep sibling results distinct in either delivery order, and reject 11 invalid programs without writing output.
 
 The workflow checks out the pinned backend revisions for comparison. Each backend also has a separate source-local PR workflow. A PR run is distinct from a required branch protection check. The local run reports the actual Git identities and does not certify remote checks.
 
@@ -40,7 +59,7 @@ The default suite runs eight experimental paths. Java runs separately through Ma
 
 ## What the results mean
 
-The suite checks for byte drift between each copy of the frontend, template/compile.mjs, checker and three fixture files. The checker applies all 13 invalid substitutions independently, checks supervisor input capture and exercises additional invalid cases. The runner expects exact output for the original snapshot (42|49), changed subtraction (49|42) and ordered evaluation (24042|49). A failed startup must produce the expected diagnostic with no successful output. Linked counter mail 4, 0, 2 must produce 44 then 42. UNSUPPORTED identifies recognized isolation gates. Other failures exit nonzero.
+The suite checks for byte drift between each copy of the frontend, template/compile.mjs, checker and three fixture files. The checker applies all 13 invalid substitutions independently, checks supervisor input capture and exercises additional invalid cases. The runner expects exact output for the original snapshot (42|49), changed subtraction (49|42) and ordered evaluation (24042|49). A failed startup must produce the expected diagnostic with no successful output. The linked counter receives 4 followed by sixteen pairs of 0 and 2. It must emit 44 followed by sixteen copies of 42. A separate process receives seventeen zeros and must fail with E_RESTART_LIMIT and no successful output. UNSUPPORTED identifies recognized isolation gates. Other failures exit nonzero.
 
 These are opt-in source lowerings for one typed schema, one state field and statically known integer operands. The caller may mutate locals between up to 16 spawns. A closed worker receives one unobserved String and replies once. The second supported shape is the linked counter. See snapshot.atto and restart.atto for complete syntax. The drivers specialize, serialize or fuse operations when their effects are fixed. Most do not implement a general supervisor. The replay case compares values across incarnations. It does not prove restart timing, accounting, concurrency, AOT or tenant isolation. Only NET executes the isolated variant among these eight. Java has separate lifecycle tests.
 
@@ -68,5 +87,5 @@ From the sibling checkout directory run `bash atto-compilers-parity-testing/acto
 ## Next implementation work
 
 1. Extend the direct paths to general actor callers, multiple schemas, nonconstant handler state and the full resource bounds. Share more of the parser and diagnostic tests.
-2. Verify isolated execution, READY failure, accounting, cleanup and repeated replacement using each runtime’s real supervisor.
+2. Extend the remaining runtimes to expose readiness, retirement and memory accounting and test them against the Java lifecycle.
 3. Qualify Linux and AOT artifacts. Require passing source-local runs through the existing repository review process before merging.
