@@ -1,0 +1,115 @@
+{
+  "checkouts": {
+    "c": {
+      "commit": "e06b33345a3c3ff15f1e9cac493f3f6a2be97967",
+      "tree": "a6c68f49f4a7d341158ca4f71a085f29be2d4490"
+    },
+    "llvm": {
+      "commit": "be5e03161783dbecbe81c55658c98a80ba45f4cf",
+      "tree": "37efea9d7f45b50364550bc060a266b1c828bea1"
+    },
+    "forge": {
+      "commit": "2c0470f46dbe055f4048e75428f91e5753a5a731",
+      "tree": "4092bdf4ac248aea7b1fa599021edd523982a2f6"
+    },
+    "js": {
+      "commit": "9356e80ea33844de6281e70b371c99ee74a9a3f2",
+      "tree": "5ba4ae27f251f1bf0cd0499293f51db444cc3df5"
+    },
+    "cranelift": {
+      "commit": "4b32b2ba2895142846b55abcfeda5aff5a0a5825",
+      "tree": "1da2d67d02f1f5b00f44aff71ca93dfc50111724"
+    },
+    "rust": {
+      "commit": "ecdbcbd556499cb47a6795d4eb348b91f6941f37",
+      "tree": "3aba49583564e538c92b596a7ab2a0a3bb691431"
+    },
+    "net": {
+      "commit": "79732acdb09bdd749db321ea2cc1ada3b6a79fe4",
+      "tree": "7950ae9f7b98bfd7aae6007c0c3e69c6625c8299"
+    },
+    "rs": {
+      "commit": "cc61eaf8371e6530d43b09bdf7f6a48da851b132",
+      "tree": "1d031270b9f2539ee4282df90f9f87dcf7f6674a"
+    },
+    "wasm": {
+      "commit": "2222de325b538d0357f9b102a97af3d0d5d0d25f",
+      "tree": "f239f16b0a0a581bc888c66559ca44984bd386fb"
+    },
+    "wasmtime": {
+      "commit": "162f6b08fbf8449e60a00e59781e0c408e8654a1",
+      "tree": "a0c112350c42a093fb0c4fcfc23646f95cc11432"
+    },
+    "java": {
+      "commit": "cfef1d98a37556e29ea4b5194f2c83557f59c6c2",
+      "tree": "529894fa4c1ca545661bd5e119ab6d711ecc7b87"
+    }
+  },
+  "local_results": {
+    "c": {
+      "snapshot": "42|49",
+      "changed": "49|42",
+      "isolated": "UNSUPPORTED",
+      "order": "24042|49",
+      "restart": "44\n42\n",
+      "failed": "rejected"
+    },
+    "llvm": {
+      "snapshot": "42|49",
+      "changed": "49|42",
+      "isolated": "UNSUPPORTED",
+      "order": "24042|49",
+      "restart": "44\n42\n",
+      "failed": "rejected"
+    },
+    "forge": {
+      "snapshot": "42|49",
+      "changed": "49|42",
+      "isolated": "UNSUPPORTED",
+      "order": "24042|49",
+      "restart": "44\n42\n",
+      "failed": "rejected"
+    },
+    "js": {
+      "snapshot": "42|49",
+      "changed": "49|42",
+      "isolated": "UNSUPPORTED",
+      "order": "24042|49",
+      "restart": "44\n42\n",
+      "failed": "rejected"
+    },
+    "cranelift": {
+      "snapshot": "42|49",
+      "changed": "49|42",
+      "isolated": "UNSUPPORTED",
+      "order": "24042|49",
+      "restart": "44\n42\n",
+      "failed": "rejected"
+    },
+    "rust": {
+      "snapshot": "42|49",
+      "changed": "49|42",
+      "isolated": "UNSUPPORTED",
+      "order": "24042|49",
+      "restart": "44\n42\n",
+      "failed": "rejected"
+    },
+    "net": {
+      "snapshot": "42|49",
+      "changed": "49|42",
+      "isolated": "42|49",
+      "order": "24042|49",
+      "restart": "44\n42\n",
+      "failed": "rejected"
+    },
+    "rs": {
+      "snapshot": "42|49",
+      "changed": "49|42",
+      "isolated": "UNSUPPORTED",
+      "order": "24042|49",
+      "restart": "44\n42\n",
+      "failed": "rejected"
+    }
+  },
+  "java_focused_tests": 7
+}
