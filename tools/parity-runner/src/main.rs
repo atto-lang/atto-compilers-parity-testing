@@ -245,11 +245,20 @@ fn local_imports(path: &Path, root: &Path) -> Result<Vec<PathBuf>, String> {
             .ok_or_else(|| format!("source has no parent: {}", path.display()))?
             .join(&target);
         if candidate.extension().is_none() {
-            candidate.set_extension("ores");
+            // An extensionless Atto import must never fall back to a legacy sibling.
+            let canonical = path.extension().is_some_and(|ext| ext == "atto");
+            candidate.set_extension(if canonical { "atto" } else { "ores" });
         }
-        let candidate = candidate
+        let source_suffix = candidate
+            .extension()
+            .filter(|ext| *ext == "atto" || *ext == "ores");
+        let physical = candidate
             .canonicalize()
             .map_err(|e| format!("{} imports {target}: {e}", path.display()))?;
+        if source_suffix.is_some() && source_suffix != physical.extension() {
+            return Err(format!("import changes source extension: {target}"));
+        }
+        let candidate = physical;
         if !candidate.starts_with(root) || !candidate.is_file() {
             return Err(format!(
                 "invalid local import from {}: {target}",
@@ -1253,6 +1262,42 @@ mod tests {
     fn ascii_lower_hex_rejects_malformed_capture() {
         assert!(ascii_lower_hex("0").is_none());
         assert!(ascii_lower_hex("zz").is_none());
+    }
+
+    #[test]
+    fn local_imports_use_the_importer_extension_without_fallback() {
+        use super::{local_imports, temp_dir};
+        use std::fs;
+        let dir = temp_dir("import-suffix", "host").unwrap();
+        let root = dir.canonicalize().unwrap();
+        let current = root.join("main.atto");
+        let legacy = root.join("main.ores");
+        for path in [&current, &legacy] {
+            fs::write(path, r#"import fnc value from "./dep";"#).unwrap();
+        }
+        fs::write(root.join("dep.ores"), "").unwrap();
+        assert!(local_imports(&current, &root).is_err());
+        fs::write(root.join("dep.atto"), "").unwrap();
+        assert_eq!(
+            local_imports(&current, &root).unwrap(),
+            [root.join("dep.atto")]
+        );
+        assert_eq!(
+            local_imports(&legacy, &root).unwrap(),
+            [root.join("dep.ores")]
+        );
+        fs::write(&current, r#"import fnc value from "./dep.ores";"#).unwrap();
+        assert_eq!(
+            local_imports(&current, &root).unwrap(),
+            [root.join("dep.ores")]
+        );
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("dep.ores", root.join("alias.atto")).unwrap();
+            fs::write(&current, r#"import fnc value from "./alias";"#).unwrap();
+            assert!(local_imports(&current, &root).is_err());
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
