@@ -1,0 +1,90 @@
+{
+  "schema": "atto.research-native-continuation-evidence.v1",
+  "scope": "Serialized host-fence differential comparison across common operations; not guest execution, weak-memory verification, scheduler fairness or complete exact-head CI.",
+  "alphabet": [
+    "register",
+    "claim-last",
+    "cancel-first",
+    "release-first",
+    "release-last",
+    "advance",
+    "close",
+    "register-stale"
+  ],
+  "trace_length": 5,
+  "common_traces": 32768,
+  "common_transitions": 163840,
+  "entries": [
+    {
+      "repository": "atto-lang/atto-source.forge",
+      "pr": 784,
+      "artifact_commit": "133de80608d0eddc205726258977510d9885f2a3",
+      "integration_commit": "7a84a0622af936c2c5ccea9eb17ad9f70aaabcd9",
+      "source": {
+        "path": "shared/oreslang/runtime/NativeSelectContinuationFence.hpp",
+        "blob": "bcebf672c7c7c1bdc2a9dff5b96b51179c7f0ec5"
+      },
+      "test": {
+        "path": "tests/research_continuation_trace_test.cpp",
+        "blob": "4d0de28a871f3d97679ad64d7f345d24007825f4"
+      },
+      "local_configs": [
+        "clang++ -O0",
+        "clang++ -O2",
+        "g++ -O0",
+        "g++ -O2"
+      ],
+      "flags": [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-Ishared"
+      ],
+      "result": "PASS_SCOPED_NATIVE_HOST",
+      "configurations_passed": 4,
+      "transition_observations": 655360,
+      "ci": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.net",
+      "pr": 757,
+      "artifact_commit": "2d04cc18e2e771aafc559285460dd2719699b67e",
+      "source": {
+        "path": "runtime/Ores.Net.Runtime/SelectContinuationFence.cs",
+        "blob": "11e2420add6ea67308c8d382367ce3d33523d742"
+      },
+      "test": {
+        "path": "verification/Ores.Net.Tests/SelectContinuationFenceSelfTest.cs",
+        "blob": "3c4d6559f0854825c725d17e2acd5ff2b9df04f2"
+      },
+      "result": "NOT_EXECUTED_NO_LOCAL_DOTNET_SDK",
+      "ci": "NOT_VERIFIED",
+      "related_blocker_fix": "https://github.com/atto-lang/atto-source.net/pull/754"
+    },
+    {
+      "repository": "atto-lang/atto-source.js",
+      "pr": 741,
+      "artifact_commit": "9c5e3ee94a28582547503145c2b52f22a3fb89c7",
+      "source": {
+        "path": "src/select-continuation-fence.mjs",
+        "blob": "14275f151261829d9cf50d2443ac46e2a8297b44"
+      },
+      "test": {
+        "path": "tests/research-select-continuation-differential.test.mjs",
+        "blob": "a687f8796a395d4f8988394ce1becbc969b396dc"
+      },
+      "result": "PREVIOUS_PASS_SCOPED_HOST_SUPERSET",
+      "scope": "nine-operation superset includes the eight common operation traces, prior execution not repeated in wave 9",
+      "ci": "NOT_VERIFIED"
+    }
+  ],
+  "limitations": [
+    "Forge header reconstructed locally, git hash-object verified exact bytes before all four runs; CTest integration was not run as full tree.",
+    "No private compiler source transferred across organizations.",
+    ".NET test code committed but not compiled or executed locally."
+  ]
+}

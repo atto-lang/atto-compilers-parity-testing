@@ -1,0 +1,206 @@
+{
+  "schema": "atto.research-smt-replay.v1",
+  "scope": "Local replay of pinned abstract models; does not prove production backend refinement, guest execution or CI.",
+  "solver": "Z3 4.13.3.0",
+  "entries": [
+    {
+      "repository": "atto-lang/atto-source.llvm",
+      "commit": "5e0a5345b04dfb447028647d3543b820db920176",
+      "path": "formal/ResearchCheckedSelectSpeculationV1.smt2",
+      "blob": "4dacb30fc5d09a7621dd3f8c5f5f2cc53c7b2812",
+      "expected": [
+        "unsat",
+        "sat"
+      ],
+      "invariant_checks": 1,
+      "mutation_witnesses": 1,
+      "feasibility_checks": 0,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.net",
+      "commit": "aa2f7b827649e1b6b8fa4f00abaf4d9accea0286",
+      "path": "formal/ResearchTaskScopeJoinV1.smt2",
+      "blob": "59e5cef43bf4653f7f6dcb1b071cf228a8624507",
+      "expected": [
+        "unsat",
+        "sat"
+      ],
+      "invariant_checks": 1,
+      "mutation_witnesses": 1,
+      "feasibility_checks": 0,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.cranelift",
+      "commit": "ab9a0116997bfa8ff7927f8d757b276d5c652aaa",
+      "path": "formal/ResearchCheckedMulStrengthReductionV1.smt2",
+      "blob": "49f01c559fdfad87410064667d435dfe7f142a1d",
+      "expected": [
+        "unsat",
+        "sat"
+      ],
+      "invariant_checks": 1,
+      "mutation_witnesses": 1,
+      "feasibility_checks": 0,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-target-profiles",
+      "commit": "b1d0584990b98f7d13feff8d1a58c5303bb616a2",
+      "path": "tests/ResearchResourceEnvelopeV1.smt2",
+      "blob": "67c9f48f2c7da5918ecca14900a1b21fb10da711",
+      "expected": [
+        "unsat",
+        "sat"
+      ],
+      "invariant_checks": 1,
+      "mutation_witnesses": 1,
+      "feasibility_checks": 0,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.net",
+      "commit": "310e6100a81aabe1c0ee9921d0d2d112e4232218",
+      "path": "formal/ResearchTaskGenerationFenceV1.smt2",
+      "blob": "4f408425f4ec3b3d72f715824a7a1505d8625252",
+      "expected": [
+        "unsat",
+        "unsat",
+        "sat"
+      ],
+      "invariant_checks": 2,
+      "mutation_witnesses": 1,
+      "feasibility_checks": 0,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.wasm",
+      "commit": "cd371484b735521c228db28d756b95c7baf34298",
+      "path": "spikes/ResearchResourceGenerationFenceV1.smt2",
+      "blob": "0edb50786c94028b351cdce9462f0d9182e9fa08",
+      "expected": [
+        "unsat",
+        "unsat",
+        "sat"
+      ],
+      "invariant_checks": 2,
+      "mutation_witnesses": 1,
+      "feasibility_checks": 0,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.js",
+      "commit": "9c5e3ee94a28582547503145c2b52f22a3fb89c7",
+      "path": "formal/ResearchTwoSlotContinuationV1.smt2",
+      "blob": "400aba6c6d4a2e325f6dcbcbceafac7a0925d937",
+      "expected": [
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "sat",
+        "sat",
+        "sat"
+      ],
+      "invariant_checks": 10,
+      "mutation_witnesses": 3,
+      "feasibility_checks": 0,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.java",
+      "commit": "fb0bd4f902d456c247bc190e63629d08083c28be",
+      "path": "formal/ResearchJavaLedgerRetirementV1.smt2",
+      "blob": "dcdd6cd4cabe00d9150b865ca784fb9b0be19937",
+      "expected": [
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "sat",
+        "sat",
+        "sat"
+      ],
+      "invariant_checks": 12,
+      "mutation_witnesses": 2,
+      "feasibility_checks": 1,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    },
+    {
+      "repository": "atto-lang/atto-source.rs",
+      "commit": "c34278632681645a006ade4a48416a53b8b2c103",
+      "path": "formal/ResearchTaskReusePreflightV1.smt2",
+      "blob": "5c78c57ef4f69440ecb83741020ca45791b88c8a",
+      "expected": [
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "sat",
+        "sat",
+        "sat",
+        "sat"
+      ],
+      "invariant_checks": 8,
+      "mutation_witnesses": 2,
+      "feasibility_checks": 2,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    },
+    {
+      "repository": "volucro/tenant-spec",
+      "commit": "dc1f63095829236cc9c104f603e3ff766592ce0a",
+      "path": "formal/ResearchCrossStoreCopyChargeV1.smt2",
+      "blob": "a238e6a1650f40c4f782a6442dcf8da653262c95",
+      "expected": [
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "unsat",
+        "sat",
+        "sat",
+        "sat",
+        "sat",
+        "sat"
+      ],
+      "invariant_checks": 10,
+      "mutation_witnesses": 3,
+      "feasibility_checks": 2,
+      "observed": "PASS_LOCAL_ABSTRACT_Z3_4.13.3.0",
+      "backend_refinement": "NOT_VERIFIED"
+    }
+  ]
+}
