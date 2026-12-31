@@ -1,0 +1,64 @@
+{
+  "compilers": [
+    {
+      "name": "java",
+      "interpreted": true,
+      "steps": [
+        [
+          "sh",
+          "-c",
+          "\"$@\"; c=$?; if [ $c = 42 ]; then echo 42; else exit $c; fi",
+          "sh",
+          "/path/to/atto-java",
+          "{ENTRY}"
+        ]
+      ]
+    },
+    {
+      "name": "llvm",
+      "steps": [
+        [
+          "sh",
+          "-c",
+          "\"$1\" \"$2\" > \"$3\"",
+          "sh",
+          "/path/to/oreslang-llvmc",
+          "{ENTRY}",
+          "{OUT}/g.ll"
+        ],
+        [
+          "clang",
+          "-w",
+          "{OUT}/g.ll",
+          "/path/to/atto-source.llvm/src/main/cpp/oreslang/runtime/NativeRecordRegion.c",
+          "-o",
+          "{OUT}/g"
+        ],
+        [
+          "sh",
+          "-c",
+          "\"$@\"; echo $?",
+          "sh",
+          "{OUT}/g"
+        ]
+      ]
+    },
+    {
+      "name": "rust",
+      "artifact": "{OUT}/g.wasm",
+      "steps": [
+        [
+          "/path/to/attoc",
+          "{ENTRY}",
+          "-o",
+          "{OUT}/g.wasm"
+        ],
+        [
+          "node",
+          "/path/to/this/repo/tools/run-wasm-main.mjs",
+          "{OUT}/g.wasm"
+        ]
+      ]
+    }
+  ]
+}
